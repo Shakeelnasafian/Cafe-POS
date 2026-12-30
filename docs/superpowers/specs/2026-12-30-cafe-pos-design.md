@@ -73,5 +73,5 @@ The owner widened the scope: customers order from a public page. Cash on deliver
 ### The printed menu
 - **Deal flavours.** A deal item can list options ("Large Pizza"); the buyer picks one per piece and that recipe leaves the stock.
 - **Toppings priced by size** are one extra per size (`for_size`).
-- **Price 0** means sold only inside deals. Drinks have no printed price, so they start this way.
+- **Price 0** means sold only inside deals. The 2 liter drink has no price yet, so it is hidden.
 - **Recipes** from the seeder are typical amounts flagged `recipe_is_estimate` until someone saves them.

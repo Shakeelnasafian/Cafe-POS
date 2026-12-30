@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Watan Cafe's printed menu. Prices are from the menu. Recipes are typical quantities, marked as estimates in the
- * app until someone from the kitchen saves them. A price of 0 means "only inside deals" (drinks have no printed price).
+ * app until someone from the kitchen saves them. A price of 0 means "only inside deals" (the 2 liter drink has no price yet).
  * Does nothing when the shop already has products.
  */
 class WatanMenuSeeder extends Seeder
@@ -170,7 +170,7 @@ class WatanMenuSeeder extends Seeder
                 'Dip Sauce' => $one(50, ['Dip Sauce Cup' => 1]),
                 'Small Roll' => ['1 piece' => [0, ['Small Rolls (for Samosa Deal)' => 1, 'Cooking Oil' => 8]]],
             ],
-            'Drinks' => ['Soft Drink' => ['Regular' => [0, ['Regular Drink' => 1]], 'Can' => [0, ['Can' => 1]], '1 Liter' => [0, ['1 Liter Bottle' => 1]], '1.5 Liter' => [0, ['1.5 Liter Bottle' => 1]], '2 Liter' => [0, ['2 Liter Bottle' => 1]]]],
+            'Drinks' => ['Soft Drink' => ['Regular' => [80, ['Regular Drink' => 1]], 'Can' => [120, ['Can' => 1]], '1 Liter' => [150, ['1 Liter Bottle' => 1]], '1.5 Liter' => [200, ['1.5 Liter Bottle' => 1]], '2 Liter' => [0, ['2 Liter Bottle' => 1]]]],
         ];
         $menu['Rolls']['Bihari Roll']['2 pieces'][1]['Paratha'] = 2;
 

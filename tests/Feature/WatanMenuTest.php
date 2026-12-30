@@ -101,8 +101,10 @@ class WatanMenuTest extends TestCase
     public function test_items_without_a_price_are_sold_only_inside_deals(): void
     {
         $this->actAs('cashier');
-        $this->assertNotContains('Soft Drink', array_column($this->getJson('/api/v1/catalog')->json('products'), 'name'));
-        $this->sell(['type' => 'product', 'id' => $this->find('Soft Drink', 'Regular')->id])->assertUnprocessable();
+        $products = collect($this->getJson('/api/v1/catalog')->json('products'))->keyBy('name');
+        $this->assertEquals(['Regular' => 80, 'Can' => 120, '1 Liter' => 150, '1.5 Liter' => 200], array_column($products['Soft Drink']['variants'], 'price', 'name'));
+        $this->assertFalse($products->has('Small Roll'));
+        $this->sell(['type' => 'product', 'id' => $this->find('Small Roll', '1 piece')->id])->assertUnprocessable();
         $this->sell(['type' => 'deal', 'id' => Deal::where('name', 'Zee Meal')->sole()->id])->assertCreated()->assertJsonPath('data.total', 550);
     }
 
