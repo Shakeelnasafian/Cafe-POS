@@ -87,6 +87,20 @@ class StockAndCostTest extends TestCase
         $this->assertSame($item->fresh()->stock, (float) $item->movements()->sum('quantity'));
     }
 
+    public function test_a_form_sent_twice_with_the_same_key_is_saved_once(): void
+    {
+        $item = $this->item('Flour', 'kg', 0);
+        $supplier = Supplier::create(['name' => 'Mill']);
+        $this->actAs('admin');
+        $body = ['supplier_id' => $supplier->id, 'purchase_date' => now()->toDateString(), 'receive' => true,
+            'items' => [['inventory_item_id' => $item->id, 'quantity' => 5, 'unit' => 'kg', 'unit_price' => 100]]];
+        $first = $this->postJson('/api/v1/purchases', $body, ['Idempotency-Key' => 'abc'])->assertCreated()->json('data.id');
+        $this->postJson('/api/v1/purchases', $body, ['Idempotency-Key' => 'abc'])->assertCreated()->assertJsonPath('data.id', $first);
+        $this->assertSame(5000.0, $item->fresh()->stock);
+        $this->postJson('/api/v1/purchases', $body, ['Idempotency-Key' => 'def'])->assertCreated();
+        $this->assertSame(10000.0, $item->fresh()->stock);
+    }
+
     public function test_low_stock(): void
     {
         $item = $this->item('Buns', 'piece', 10);

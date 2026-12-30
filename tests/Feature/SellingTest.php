@@ -195,6 +195,15 @@ class SellingTest extends TestCase
         $this->postJson('/api/v1/sales', $this->salePayload([['type' => 'product', 'id' => $v->id, 'quantity' => 1]]))->assertUnprocessable();
     }
 
+    public function test_a_deal_is_off_while_one_of_its_products_is_off(): void
+    {
+        $s = $this->zingerDeal();
+        $s['fries']->product->update(['is_available' => false]);
+        $this->actAs('cashier');
+        $this->getJson('/api/v1/catalog')->assertJsonCount(0, 'deals');
+        $this->postJson('/api/v1/sales', $this->salePayload([['type' => 'deal', 'id' => $s['deal']->id, 'quantity' => 1]]))->assertUnprocessable();
+    }
+
     public function test_only_admin_and_cashier_can_sell(): void
     {
         $v = $this->variant('Roll', 300);

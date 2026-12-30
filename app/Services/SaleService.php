@@ -133,7 +133,7 @@ class SaleService
         $name = $isDeal ? $model->name : $model->label();
         $quantity = (int) $row['quantity'];
         $available = $isDeal
-            ? ! $model->trashed() && $model->is_available
+            ? $model->canSell()
             : ! $model->trashed() && ! $model->product->trashed() && $model->product->is_available;
         if (! $available && ! $offline) {
             throw ValidationException::withMessages(['items' => "$name is not available. Remove it from the bill."]);
@@ -182,12 +182,13 @@ class SaleService
     public function discount(float $subtotal, ?string $type, float $value): float
     {
         $amount = match ($type) {
-            'percent' => round($subtotal * min($value, 100) / 100),
-            'fixed' => round($value),
+            'percent' => $subtotal * min($value, 100) / 100,
+            'fixed' => $value,
             default => 0,
         };
 
-        return min($amount, $subtotal);
+        // Spelled out rather than round(), so PHP and JavaScript agree on every half rupee.
+        return min(floor($amount + 0.5 + 1e-9), $subtotal);
     }
 
     private function checkShortage(array $ingredients, $locked, bool $offline): void

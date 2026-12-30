@@ -1,0 +1,1 @@
+export const MOVEMENTS = { opening: 'Opening stock', purchase: 'Purchase', sale: 'Sale', sale_cancelled: 'Sale cancelled', wastage: 'Wastage', stock_in: 'Stock in', stock_out: 'Stock out', count: 'Stock count' };

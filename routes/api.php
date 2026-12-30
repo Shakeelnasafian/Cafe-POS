@@ -1,13 +1,14 @@
 <?php
 
 use App\Http\Controllers\Api;
+use App\Http\Middleware\SaveOnce;
 use Illuminate\Support\Facades\Route;
 
 /** The staff app and, later, the mobile and customer apps all use this API. Abilities: config/permissions.php */
 Route::prefix('v1')->group(function () {
     Route::post('login', [Api\AuthController::class, 'login'])->middleware('throttle:login');
 
-    Route::middleware('auth:sanctum')->group(function () {
+    Route::middleware(['auth:sanctum', SaveOnce::class])->group(function () {
         Route::get('me', [Api\AuthController::class, 'me']);
         Route::post('logout', [Api\AuthController::class, 'logout']);
         Route::put('me/password', [Api\AuthController::class, 'password']);

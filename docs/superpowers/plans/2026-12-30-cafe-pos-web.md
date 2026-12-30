@@ -21,14 +21,14 @@
 5. Sale at 1 am: counted on the previous business day (T5).
 
 ## Tasks
-- [ ] **T1 Foundation:** schema, models, permissions, login, users, activity log, settings. Tests: role matrix, inactive user refused.
-- [ ] **T2 Catalogue and stock:** `StockService::move(InventoryItem,$type,$qty,...)`, `Units::toBase/fromBase`, products, variants,
+- [x] **T1 Foundation:** schema, models, permissions, login, users, activity log, settings. Tests: role matrix, inactive user refused.
+- [x] **T2 Catalogue and stock:** `StockService::move(InventoryItem,$type,$qty,...)`, `Units::toBase/fromBase`, products, variants,
   extras, recipes, deals, images. Tests: unit conversion, average cost, recipe cost, deal cost and profit.
-- [ ] **T3 Selling:** `SaleService::create(array $data, User $by): Sale`, `cancel(Sale,User,string $reason,bool $foodMade)`.
+- [x] **T3 Selling:** `SaleService::create(array $data, User $by): Sale`, `cancel(Sale,User,string $reason,bool $foodMade)`.
   Tests: Zinger Deal takes bottles 10 -> 9 and each ingredient exactly; Review Focus 1-4; discounts; blocking setting.
-- [ ] **T4 Buying and spending:** `PurchaseService::receive`, suppliers, payments, expenses, wastage. Test: receive twice.
-- [ ] **T5 Reports:** dashboard, all listed reports, PDF and Excel. Tests: profit formula, business day.
-- [ ] **T6 Backup:** create, list, download, restore. Verified against a real MariaDB.
-- [ ] **T7 Staff app:** all screens; POS usable at 360 px.
-- [ ] **T8 Offline:** queue, sync, service worker. Browser test: load, go offline, sell, reload, reconnect, one sale on server.
-- [ ] **T9 Release:** demo data, README, VPS deployment guide.
+- [x] **T4 Buying and spending:** `PurchaseService::receive`, suppliers, payments, expenses, wastage. Test: receive twice.
+- [x] **T5 Reports:** dashboard, all listed reports, PDF and Excel. Tests: profit formula, business day.
+- [x] **T6 Backup:** create, list, download, restore. Verified against a real MariaDB.
+- [x] **T7 Staff app:** all screens; POS usable at 360 px.
+- [x] **T8 Offline:** queue, sync, service worker. Browser test: load, go offline, sell, reload, reconnect, one sale on server.
+- [x] **T9 Release:** demo data, README, VPS deployment guide.

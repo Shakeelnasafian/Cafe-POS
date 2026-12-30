@@ -1,9 +1,59 @@
 @import 'tailwindcss';
-
-@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
-@source '../../storage/framework/views/*.php';
+@import '@fontsource-variable/figtree';
+@source '../js/**/*.vue';
 
 @theme {
-    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
-        'Segoe UI Symbol', 'Noto Color Emoji';
+    --font-sans: 'Figtree Variable', system-ui, sans-serif;
+    --color-leaf: #14613f;
+    --color-leaf-deep: #0e3b2a;
+    --color-leaf-soft: #dfeee4;
+    --color-mango: #ffc233;
+    --color-mango-soft: #fff1cf;
+    --color-chilli: #b92c1a;
+    --color-chilli-soft: #fbe4df;
+    --color-paper: #f3f6f1;
+    --color-line: #d5ddd3;
+    --color-ink: #17251d;
+    --color-soft: #55645b;
+}
+
+@layer base {
+    html { background: var(--color-paper); color: var(--color-ink); -webkit-tap-highlight-color: transparent; }
+    body { font-variant-numeric: tabular-nums; }
+    button, [role='button'], select { cursor: pointer; }
+    :focus-visible { outline: 3px solid var(--color-mango); outline-offset: 2px; }
+    h1 { @apply text-2xl font-bold tracking-tight; }
+    h2 { @apply text-lg font-bold; }
+}
+
+@layer components {
+    .btn { @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-line bg-white px-4 font-semibold text-ink active:translate-y-px disabled:pointer-events-none disabled:opacity-50; }
+    .btn:hover { @apply border-soft; }
+    .btn-main { @apply border-leaf bg-leaf text-white; }
+    .btn-main:hover { @apply border-leaf-deep bg-leaf-deep; }
+    .btn-bad { @apply border-chilli bg-chilli text-white; }
+    .btn-quiet { @apply border-transparent bg-transparent; }
+    .btn-small { @apply min-h-9 px-3 text-sm; }
+    .input { @apply min-h-11 w-full rounded-lg border border-line bg-white px-3 text-ink; }
+    textarea.input { @apply py-2; }
+    .input::placeholder { color: #7b887f; }
+    .label { @apply mb-1 block text-sm font-semibold; }
+    .panel { @apply rounded-xl border border-line bg-white; }
+    .tag { @apply inline-block rounded px-2 py-0.5 text-xs font-semibold whitespace-nowrap; }
+    .choice { @apply min-h-11 rounded-lg border border-line bg-white px-3 font-semibold; }
+    .choice[aria-pressed='true'] { @apply border-leaf bg-leaf text-white; }
+    /* The bill on screen: torn paper, the one decorative thing in the app. */
+    .torn { --tooth: 7px; mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / calc(2 * var(--tooth)) 100%; padding-bottom: calc(var(--tooth) + 6px); }
+}
+
+#print-area { display: none; }
+
+@media print {
+    html, body { background: #fff; }
+    #app > :not(#print-area) { display: none !important; }
+    #print-area { display: block; color: #000; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *, ::before, ::after { animation: none !important; transition: none !important; }
 }

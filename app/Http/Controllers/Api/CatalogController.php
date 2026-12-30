@@ -24,7 +24,7 @@ class CatalogController extends Controller
                 'variants' => $p->variants->map->only('id', 'name', 'price'),
                 'extras' => $p->extras->where('is_available', true)->values()->map->only('id', 'name', 'price'),
             ]),
-            'deals' => Deal::with('items.variant.product')->where('is_available', true)->orderBy('name')->get()->map(fn ($d) => [
+            'deals' => Deal::with('items.variant.product')->where('is_available', true)->orderBy('name')->get()->filter->canSell()->values()->map(fn ($d) => [
                 'id' => $d->id, 'name' => $d->name, 'price' => $d->price, 'image' => self::image($d->image_path),
                 'contents' => $d->items->map(fn ($i) => ['name' => $i->variant->label(), 'quantity' => $i->quantity]),
             ]),
