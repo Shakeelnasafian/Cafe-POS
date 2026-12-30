@@ -41,7 +41,9 @@ class StockService
 
         // Bought or opening stock changes the average cost; everything else leaves at that average.
         if ($unitCost !== null && $quantity > 0 && in_array($type, ['opening', 'purchase', 'stock_in'], true)) {
-            $held = max($before, 0);
+            // The first real price replaces an estimate completely.
+            $held = $item->cost_is_estimate ? 0 : max($before, 0);
+            $item->cost_is_estimate = false;
             $item->average_cost = round(($held * $item->average_cost + $quantity * $unitCost) / ($held + $quantity), 6);
         }
         $item->save();

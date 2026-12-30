@@ -13,6 +13,7 @@ use App\Models\RecipeItem;
 use App\Models\Sale;
 use App\Models\Setting;
 use App\Services\RecipeService;
+use App\Services\StockService;
 use Database\Seeders\WatanMenuSeeder;
 use Illuminate\Support\Str;
 use Tests\TestCase;
@@ -43,6 +44,7 @@ class WatanMenuTest extends TestCase
         $this->assertSame(3400.0, Deal::where('name', '5 Person Meal')->sole()->price);
         $this->assertEquals(800, Setting::read('free_delivery_from'));
         $this->assertSame([100.0, 150.0, 200.0, 250.0], DeliveryArea::orderBy('km')->get()->map->charge(0)->all());
+        $this->assertSame(['12:00', '00:00'], [Setting::read('online_opens'), Setting::read('online_closes')]);
         $this->assertSame('18:00', Setting::read('night_starts'));
         // Everything that can be sold has a recipe, each marked as a guess until the kitchen checks it.
         $this->assertSame([], ProductVariant::doesntHave('recipe')->with('product')->get()->map->label()->all());
@@ -92,6 +94,30 @@ class WatanMenuTest extends TestCase
         $this->assertContains('Hot & Spicy Pizza (Small)', array_column(Sale::sole()->items[0]->contents, 'name'));
     }
 
+    public function test_starting_costs_are_estimates_until_the_cafe_buys_or_corrects_them(): void
+    {
+        $this->assertSame([], InventoryItem::where('average_cost', 0)->pluck('name')->all());
+        foreach (ProductVariant::with('product', 'recipe.inventoryItem')->where('price', '>', 0)->get() as $variant) {
+            $this->assertGreaterThan(0, $variant->price - app(RecipeService::class)->cost($variant), "{$variant->label()} would lose money");
+        }
+        $this->actAs('manager');
+        $cheese = InventoryItem::where('name', 'Pizza Cheese')->sole();
+        $row = $this->getJson("/api/v1/inventory/{$cheese->id}")->assertJsonPath('data.cost_is_estimate', true)->json('data');
+
+        // Changing something else leaves the price an estimate; changing the price confirms it.
+        $this->putJson("/api/v1/inventory/{$cheese->id}", ['low_stock_level' => 9] + $row)->assertOk()->assertJsonPath('data.cost_is_estimate', true);
+        $this->putJson("/api/v1/inventory/{$cheese->id}", ['average_cost' => 1500] + $row)->assertOk()
+            ->assertJsonPath('data.cost_is_estimate', false)->assertJsonPath('data.average_cost', 1500);
+
+        // The first real price replaces the guess instead of being averaged with it.
+        $oil = InventoryItem::where('name', 'Cooking Oil')->sole();
+        app(StockService::class)->move($oil, 'count', 1000);
+        app(StockService::class)->move($oil, 'purchase', 1000, 0.5);
+        $this->assertSame([0.5, false], [$oil->fresh()->average_cost, $oil->fresh()->cost_is_estimate]);
+        app(StockService::class)->move($oil->fresh(), 'purchase', 2000, 1.0);
+        $this->assertSame(0.75, $oil->fresh()->average_cost);
+    }
+
     public function test_topping_price_follows_the_pizza_size(): void
     {
         $this->actAs('cashier');
@@ -105,7 +131,7 @@ class WatanMenuTest extends TestCase
     {
         $this->actAs('cashier');
         $products = collect($this->getJson('/api/v1/catalog')->json('products'))->keyBy('name');
-        $this->assertEquals(['Regular' => 80, 'Can' => 120, '1 Liter' => 150, '1.5 Liter' => 200], array_column($products['Soft Drink']['variants'], 'price', 'name'));
+        $this->assertEquals(['Regular' => 80, 'Can' => 120, '1 Liter' => 150, '1.5 Liter' => 200, '2 Liter' => 220], array_column($products['Soft Drink']['variants'], 'price', 'name'));
         $this->assertFalse($products->has('Small Roll'));
         $this->sell(['type' => 'product', 'id' => $this->find('Small Roll', '1 piece')->id])->assertUnprocessable();
         $this->sell(['type' => 'deal', 'id' => Deal::where('name', 'Zee Meal')->sole()->id])->assertCreated()->assertJsonPath('data.total', 550);

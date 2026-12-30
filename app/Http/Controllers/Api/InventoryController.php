@@ -67,6 +67,12 @@ class InventoryController extends Controller
     public function update(Request $request, InventoryItem $item)
     {
         $data = $this->input($request, $item);
+        $cost = $request->validate(['average_cost' => 'nullable|numeric|min:0|max:9999999'])['average_cost'] ?? null;
+        // Compared with the rounded price on screen, so saving other changes leaves the exact cost alone.
+        if ($cost !== null && abs($cost - self::present($item)['average_cost']) >= 0.005) {
+            ActivityLog::record('inventory.cost', "Changed the price of {$item->name} from Rs ".self::present($item)['average_cost']." to Rs $cost", $item);
+            $item->fill(['average_cost' => $cost / Units::factor($item->unit), 'cost_is_estimate' => false]);
+        }
         $item->update([
             'name' => $data['name'], 'category' => $data['category'], 'unit' => $data['unit'],
             'low_stock_level' => Units::toBase($data['low_stock_level'] ?? 0, $data['unit']),
@@ -152,6 +158,7 @@ class InventoryController extends Controller
             'low_label' => Units::format($item->low_stock_level, $item->unit),
             'average_cost' => round($item->average_cost * Units::factor($item->unit), 2),
             'cost_per_base' => $item->average_cost,
+            'cost_is_estimate' => (bool) $item->cost_is_estimate,
             'value' => round(max($item->stock, 0) * $item->average_cost, 2),
             'is_low' => $item->stock < 0 || ($item->low_stock_level > 0 && $item->stock <= $item->low_stock_level),
         ];

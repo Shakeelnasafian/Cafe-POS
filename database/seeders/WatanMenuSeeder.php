@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Watan Cafe's printed menu. Prices are from the menu. Recipes are typical quantities, marked as estimates in the
- * app until someone from the kitchen saves them. A price of 0 means "only inside deals" (the 2 liter drink has no price yet).
+ * app until someone from the kitchen saves them. A price of 0 means "only inside deals" (single hot wings, one Bihari roll).
  * Does nothing when the shop already has products.
  */
 class WatanMenuSeeder extends Seeder
@@ -49,6 +49,8 @@ class WatanMenuSeeder extends Seeder
             'business_address' => 'Shakoor Road, near Jamia Tadrees Ul Quran, Mandani',
             'business_phone' => '0345 4047738, 0304 5738363',
             'free_delivery_from' => 800,
+            'online_opens' => '12:00',
+            'online_closes' => '00:00',
         ]);
         // Rs 50 per km comes from the settings. The owner can replace these with real place names.
         foreach (['Up to 2 km from the cafe' => 2, '3 km' => 3, '4 km' => 4, '5 km' => 5] as $name => $km) {
@@ -58,21 +60,27 @@ class WatanMenuSeeder extends Seeder
 
     private function stockItems(): void
     {
-        // name => [category, unit, low level]
+        // name => [category, unit, low level, rough price per unit in Rs, December 2026]
         $items = [
-            'Pizza Dough' => ['ingredient', 'kg', 5], 'Pizza Cheese' => ['ingredient', 'kg', 3], 'Pizza Sauce' => ['ingredient', 'litre', 2],
-            'Vegetables' => ['ingredient', 'kg', 3], 'Cheese Slice' => ['ingredient', 'piece', 20], 'Burger Bun' => ['ingredient', 'piece', 30],
-            'Paratha' => ['ingredient', 'piece', 20], 'Tortilla Wrap' => ['ingredient', 'piece', 20], 'Shawarma Bread' => ['ingredient', 'piece', 20],
-            'Sandwich Bread' => ['ingredient', 'piece', 12], 'Bihari Kabab Meat' => ['ingredient', 'kg', 2], 'Beef Patty' => ['ingredient', 'piece', 10],
-            'Mayo and Sauces' => ['ingredient', 'kg', 2], 'Potatoes' => ['ingredient', 'kg', 10], 'Cooking Oil' => ['ingredient', 'litre', 5],
-            'Pasta' => ['ingredient', 'kg', 2], 'Samosa' => ['ingredient', 'piece', 24], 'Small Rolls (for Samosa Deal)' => ['ingredient', 'piece', 24],
-            'Nuggets' => ['ingredient', 'piece', 40], 'Dip Sauce Cup' => ['ingredient', 'piece', 20], 'Regular Drink' => ['beverage', 'piece', 24],
-            'Can' => ['beverage', 'piece', 24], '1 Liter Bottle' => ['beverage', 'bottle', 12], '1.5 Liter Bottle' => ['beverage', 'bottle', 12], '2 Liter Bottle' => ['beverage', 'bottle', 6],
-            'Small Pizza Box' => ['packaging', 'piece', 20], 'Medium Pizza Box' => ['packaging', 'piece', 20], 'Large Pizza Box' => ['packaging', 'piece', 20], 'XL Pizza Box' => ['packaging', 'piece', 10],
-            'Food Box or Wrapper' => ['packaging', 'piece', 50],
+            // From published prices: PBS and market reports for Peshawar where found, otherwise online shops.
+            'Boneless Chicken' => ['chicken', 'kg', 5, 750], 'Zinger Chicken' => ['chicken', 'kg', 5, 800], 'Broast Chicken' => ['chicken', 'kg', 5, 520], 'Hot Wings' => ['chicken', 'kg', 5, 600],
+            'Pizza Cheese' => ['ingredient', 'kg', 3, 1350], 'Vegetables' => ['ingredient', 'kg', 3, 150], 'Cheese Slice' => ['ingredient', 'piece', 20, 25],
+            'Burger Bun' => ['ingredient', 'piece', 30, 33], 'Paratha' => ['ingredient', 'piece', 20, 45], 'Tortilla Wrap' => ['ingredient', 'piece', 20, 48], 'Shawarma Bread' => ['ingredient', 'piece', 20, 30],
+            'Mayo and Sauces' => ['ingredient', 'kg', 2, 460], 'Potatoes' => ['ingredient', 'kg', 10, 65], 'Cooking Oil' => ['ingredient', 'litre', 5, 630], 'Nuggets' => ['ingredient', 'piece', 40, 30],
+            'Regular Drink' => ['beverage', 'piece', 24, 65], 'Can' => ['beverage', 'piece', 24, 115], '1 Liter Bottle' => ['beverage', 'bottle', 12, 140], '1.5 Liter Bottle' => ['beverage', 'bottle', 12, 175], '2 Liter Bottle' => ['beverage', 'bottle', 6, 209],
+            'Small Pizza Box' => ['packaging', 'piece', 20, 20], 'Large Pizza Box' => ['packaging', 'piece', 20, 50], 'XL Pizza Box' => ['packaging', 'piece', 10, 57],
+            // No published price found; these are plain guesses. Dough is worked out from flour at Rs 200 per kg.
+            'Pizza Dough' => ['ingredient', 'kg', 5, 140], 'Pizza Sauce' => ['ingredient', 'litre', 2, 400], 'Sandwich Bread' => ['ingredient', 'piece', 12, 10], 'Pasta' => ['ingredient', 'kg', 2, 350],
+            'Samosa' => ['ingredient', 'piece', 24, 15], 'Small Rolls (for Samosa Deal)' => ['ingredient', 'piece', 24, 15], 'Dip Sauce Cup' => ['ingredient', 'piece', 20, 20],
+            // Priced as chicken: with beef near Rs 2,000 per kg, two Bihari rolls for Rs 400 would lose money.
+            'Bihari Kabab Meat' => ['ingredient', 'kg', 2, 800],
+            'Medium Pizza Box' => ['packaging', 'piece', 20, 35], 'Food Box or Wrapper' => ['packaging', 'piece', 50, 12],
         ];
-        foreach ($items as $name => [$category, $unit, $low]) {
-            InventoryItem::firstOrCreate(['name' => $name], ['category' => $category, 'unit' => $unit, 'low_stock_level' => Units::toBase($low, $unit)]);
+        foreach ($items as $name => [$category, $unit, $low, $price]) {
+            $item = InventoryItem::firstOrCreate(['name' => $name], ['category' => $category, 'unit' => $unit, 'low_stock_level' => Units::toBase($low, $unit)]);
+            if (! $item->average_cost) {
+                $item->update(['average_cost' => $price / Units::factor($item->unit), 'cost_is_estimate' => true]);
+            }
         }
         $this->stock = InventoryItem::all()->keyBy('name')->all();
     }
@@ -171,9 +179,11 @@ class WatanMenuSeeder extends Seeder
                 'Dip Sauce' => $one(50, ['Dip Sauce Cup' => 1]),
                 'Small Roll' => ['1 piece' => [0, ['Small Rolls (for Samosa Deal)' => 1, 'Cooking Oil' => 8]]],
             ],
-            'Drinks' => ['Soft Drink' => ['Regular' => [80, ['Regular Drink' => 1]], 'Can' => [120, ['Can' => 1]], '1 Liter' => [150, ['1 Liter Bottle' => 1]], '1.5 Liter' => [200, ['1.5 Liter Bottle' => 1]], '2 Liter' => [0, ['2 Liter Bottle' => 1]]]],
+            'Drinks' => ['Soft Drink' => ['Regular' => [80, ['Regular Drink' => 1]], 'Can' => [120, ['Can' => 1]], '1 Liter' => [150, ['1 Liter Bottle' => 1]], '1.5 Liter' => [200, ['1.5 Liter Bottle' => 1]], '2 Liter' => [220, ['2 Liter Bottle' => 1]]]],
         ];
         $menu['Rolls']['Bihari Roll']['2 pieces'][1]['Paratha'] = 2;
+        // Wings in a deal share one box, so a single wing has none.
+        unset($menu['Snacks']['Hot Wings']['1 piece'][1]['Food Box or Wrapper']);
 
         foreach (array_keys($menu) as $sort => $name) {
             $category = Category::firstOrCreate(['name' => $name], ['sort' => $sort]);

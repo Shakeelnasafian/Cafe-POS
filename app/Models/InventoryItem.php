@@ -15,7 +15,7 @@ class InventoryItem extends Model
 
     protected $guarded = [];
 
-    protected $casts = ['stock' => 'float', 'low_stock_level' => 'float', 'average_cost' => 'float'];
+    protected $casts = ['stock' => 'float', 'low_stock_level' => 'float', 'average_cost' => 'float', 'cost_is_estimate' => 'boolean'];
 
     public function movements(): HasMany
     {

@@ -18,6 +18,8 @@ const category = ref('');
 const lowOnly = ref(false);
 const rows = computed(() => list.data?.data.filter((i) => i.name.toLowerCase().includes(search.value.toLowerCase()) && (!category.value || i.category === category.value) && (!lowOnly.value || i.is_low)));
 const { busy, run } = useAction();
+const UNIT = { kg: 'KG', g: 'gram', litre: 'litre', ml: 'ML', piece: 'piece', bottle: 'bottle' };
+const guessed = computed(() => list.data?.data.filter((i) => i.cost_is_estimate).length);
 
 const form = ref(null);
 const add = () => (form.value = { name: '', category: props.chicken ? 'chicken' : 'ingredient', unit: 'kg', low_stock_level: null, opening_stock: null, opening_cost: null });
@@ -56,13 +58,14 @@ const remove = () => run(async () => {
     <div class="p-4 lg:p-6">
         <PageHead :title="chicken ? 'Chicken stock' : 'Inventory'"><button class="btn btn-main" @click="add">{{ chicken ? 'Add chicken type' : 'Add stock item' }}</button></PageHead>
 
+        <p v-if="guessed" class="mb-4 rounded-lg bg-mango-soft p-3">{{ guessed }} {{ guessed === 1 ? 'price is' : 'prices are' }} an estimate from the market. Open an item and press Edit to correct its price, or record a purchase and it updates by itself.</p>
         <template v-if="chicken">
             <p v-if="list.error" class="panel p-6 text-center">{{ list.error }}</p>
             <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                 <section v-for="i in list.data?.data" :key="i.id" class="panel p-5" :class="{ '!border-chilli': i.is_low }">
                     <div class="flex items-start justify-between gap-2"><h2>{{ i.name }}</h2><span v-if="i.is_low" class="tag bg-chilli-soft text-chilli">Low</span></div>
                     <p class="my-2 text-3xl font-bold tracking-tight">{{ i.stock_label }}</p>
-                    <dl class="space-y-1 text-sm"><div class="flex justify-between"><dt class="text-soft">Average price per KG</dt><dd>{{ rs(i.average_cost) }}</dd></div><div class="flex justify-between"><dt class="text-soft">Worth</dt><dd>{{ rs(i.value) }}</dd></div><div class="flex justify-between"><dt class="text-soft">Low at</dt><dd>{{ i.low_label }}</dd></div></dl>
+                    <dl class="space-y-1 text-sm"><div class="flex justify-between"><dt class="text-soft">Average price per KG</dt><dd><span v-if="i.cost_is_estimate" class="tag mr-1 bg-mango-soft">Estimate</span>{{ rs(i.average_cost) }}</dd></div><div class="flex justify-between"><dt class="text-soft">Worth</dt><dd>{{ rs(i.value) }}</dd></div><div class="flex justify-between"><dt class="text-soft">Low at</dt><dd>{{ i.low_label }}</dd></div></dl>
                     <div class="mt-4 grid grid-cols-2 gap-2"><button class="btn btn-small" @click="startAdjust(i)">Update</button><button class="btn btn-small" @click="open(i)">History</button></div>
                 </section>
             </div>
@@ -77,6 +80,7 @@ const remove = () => run(async () => {
                 <template #category="{ row }">{{ STOCK_CATEGORIES[row.category] }}</template>
                 <template #stock="{ row }"><strong :class="{ 'text-chilli': row.is_low }">{{ row.stock_label }}{{ row.is_low ? ' (low)' : '' }}</strong></template>
                 <template #low_label="{ row }">{{ row.low_label }}</template>
+                <template #average_cost="{ row }"><span v-if="row.cost_is_estimate" class="tag mr-1 bg-mango-soft">Estimate</span>{{ rs(row.average_cost) }}</template>
                 <template #actions="{ row }"><button class="btn btn-small" @click="startAdjust(row)">Update stock</button></template>
             </DataTable>
         </template>
@@ -88,6 +92,7 @@ const remove = () => run(async () => {
                 <Field v-model="form.unit" label="Kept in" :options="form.units ? Object.fromEntries(form.units.map((u) => [u, UNITS[u]])) : UNITS" />
                 <Field v-model="form.low_stock_level" label="Warn when stock falls to" type="number" min="0" :hint="`In ${UNITS[form.unit]}`" />
                 <template v-if="!form.id"><Field v-model="form.opening_stock" label="Stock you have now" type="number" min="0" :hint="`In ${UNITS[form.unit]}`" /><Field v-model="form.opening_cost" label="Price paid per unit (Rs)" type="number" min="0" hint="Used to work out recipe cost" /></template>
+                <Field v-else-if="form.unit === item.unit" v-model="form.average_cost" :label="`Price per ${UNIT[form.unit]} (Rs)`" type="number" min="0" :hint="form.cost_is_estimate ? 'This is an estimate. Your first purchase replaces it.' : 'Purchases keep this up to date by themselves'" />
             </form>
             <template #footer><button form="item" class="btn btn-main" :disabled="busy">Save item</button></template>
         </Modal>
