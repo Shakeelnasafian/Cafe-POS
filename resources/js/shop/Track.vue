@@ -19,7 +19,7 @@ onUnmounted(() => clearInterval(timer));
     <main class="mx-auto max-w-xl p-4 pt-6">
         <template v-if="order">
             <h2 class="text-2xl">Order {{ order.number }}</h2>
-            <p class="text-soft">{{ dateTime(order.created_at) }}, {{ order.type === 'delivery' ? `delivery to ${order.area}` : 'pickup' }}</p>
+            <p class="text-soft">{{ dateTime(order.created_at) }}, {{ order.type === 'delivery' ? `delivery, ${order.area}` : 'pickup' }}</p>
             <p v-if="order.status === 'rejected'" class="my-5 rounded-xl bg-chilli-soft p-4"><strong>We could not take this order.</strong> {{ order.reject_reason }}</p>
             <p v-else-if="order.status === 'cancelled'" class="my-5 rounded-xl bg-chilli-soft p-4 font-semibold">This order was cancelled.</p>
             <template v-else>

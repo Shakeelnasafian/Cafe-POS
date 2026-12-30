@@ -67,7 +67,7 @@ const whatsapp = (phone) => `https://wa.me/92${phone.slice(1)}`;
                     <p class="font-semibold">{{ o.customer_name }}</p>
                     <p v-if="o.address">{{ o.address }}<span class="block font-semibold">{{ o.area }}</span></p>
                     <p v-if="o.note" class="mt-2 rounded-lg bg-mango-soft p-2">{{ o.note }}</p>
-                    <div class="mt-2 flex gap-2"><a class="btn btn-small" :href="`tel:${o.customer_phone}`">Call {{ o.customer_phone }}</a><a class="btn btn-small" :href="whatsapp(o.customer_phone)" target="_blank" rel="noopener">WhatsApp</a></div>
+                    <div class="mt-2 flex flex-wrap gap-2"><a class="btn btn-small" :href="`tel:${o.customer_phone}`">Call {{ o.customer_phone }}</a><a class="btn btn-small" :href="whatsapp(o.customer_phone)" target="_blank" rel="noopener">WhatsApp</a><a v-if="o.lat" class="btn btn-small" :href="`https://www.google.com/maps/dir/?api=1&destination=${o.lat},${o.lng}`" target="_blank" rel="noopener">Map</a></div>
                 </div>
                 <ul class="mt-3 border-t border-dashed border-line pt-2">
                     <li v-for="(i, n) in o.items" :key="n" class="flex justify-between gap-3 py-1"><span><strong>{{ i.quantity }}x {{ i.name }}</strong><span v-for="e in i.extras ?? []" :key="e.name" class="block text-sm text-soft">+ {{ e.quantity > 1 ? `${e.quantity} x ` : '' }}{{ e.name }}</span><span v-if="i.contents" class="block text-sm text-soft">{{ i.contents.map((c) => `${c.quantity} ${c.name}`).join(', ') }}</span></span><span>{{ amount(i.line_total) }}</span></li>

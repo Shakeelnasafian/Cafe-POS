@@ -10,7 +10,7 @@ class OnlineOrder extends Model
     protected $guarded = [];
 
     protected $casts = [
-        'items' => 'array', 'subtotal' => 'float', 'delivery_charge' => 'float', 'total' => 'float',
+        'items' => 'array', 'subtotal' => 'float', 'delivery_charge' => 'float', 'total' => 'float', 'lat' => 'float', 'lng' => 'float', 'km' => 'float',
         'accepted_at' => 'datetime', 'sent_at' => 'datetime', 'finished_at' => 'datetime',
     ];
 

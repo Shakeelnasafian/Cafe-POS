@@ -1,7 +1,7 @@
 /**
  * A customer orders on a phone, the cashier takes the order, the customer sees it arrive.
  * Needs a running server on a TEST database with WatanMenuSeeder, a `cashier` login (demo1234),
- * online orders on and a delivery area:   node tests/browser/shop.cjs http://127.0.0.1:8000 [screenshot folder]
+ * online orders on and shop_location set to 34,71:   node tests/browser/shop.cjs http://127.0.0.1:8000 [screenshot folder]
  */
 const assert = require('node:assert');
 const { chromium } = require('playwright');
@@ -10,8 +10,8 @@ const [url, shots] = process.argv.slice(2);
 (async () => {
     const browser = await chromium.launch();
     const problems = [];
-    const open = async (viewport) => {
-        const page = await (await browser.newContext({ viewport })).newPage();
+    const open = async (viewport, options = {}) => {
+        const page = await (await browser.newContext({ viewport, ...options })).newPage();
         page.setDefaultTimeout(8000);
         page.on('console', (m) => m.type() === 'error' && problems.push(m.text()));
         page.on('pageerror', (e) => problems.push(e.message));
@@ -24,7 +24,7 @@ const [url, shots] = process.argv.slice(2);
     };
     const button = (page, name) => page.getByRole('button', { name });
     try {
-        const customer = await open({ width: 360, height: 740 });
+        const customer = await open({ width: 360, height: 740 }, { geolocation: { latitude: 34.02, longitude: 71, accuracy: 20 }, permissions: ['geolocation'] });
         await customer.goto(url);
         await button(customer, /^Deal 8/).waitFor();
         await shot(customer, 'shop-top');
@@ -46,7 +46,8 @@ const [url, shots] = process.argv.slice(2);
         await button(customer, /Continue/).click();
         await customer.getByLabel('Name').fill('Test Customer');
         await customer.getByLabel('Mobile number').fill('+92 300 1234567');
-        await customer.getByLabel('Area').selectOption({ index: 1 });
+        await button(customer, 'Use my location').click();
+        await customer.getByText('2.9 km from the cafe').waitFor();
         await customer.getByLabel(/^Address/).fill('House 5, near the mosque');
         await shot(customer, 'shop-details');
         // The order arrives but the answer is lost; pressing again must not order twice.
@@ -72,6 +73,7 @@ const [url, shots] = process.argv.slice(2);
         await button(staff, 'Accept').waitFor();
         await shot(staff, 'staff-orders');
         await button(staff, 'Accept').click();
+        assert.match(await staff.locator('a', { hasText: 'Map' }).getAttribute('href'), /destination=34.02,71$/);
         await staff.getByText('Collect in cash').first().waitFor();
         await shot(staff, 'staff-bill');
         await button(staff, 'Close').click();

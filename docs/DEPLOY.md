@@ -57,7 +57,7 @@ php artisan migrate --force && php artisan optimize && sudo systemctl reload php
 
 Customers use `https://your-domain/`; staff use `https://your-domain/staff`. Orders are off until you start them:
 
-1. **Settings:** set the hours, the delivery charge per km and when delivery is free. Replace the delivery areas with real place names and their distance.
+1. **Settings:** set the hours, the delivery charge per km and when delivery is free. At the cafe, press *Use this device's location* so distances can be measured (needs https). Replace the delivery areas with real place names and their distance.
 2. **Orders:** press *Start taking orders*. Keep this app open on the till; it rings until someone answers.
 
 ## On each device

@@ -6,7 +6,7 @@ import Modal from '../components/Modal.vue';
 import { api } from '../lib/api';
 import { changeLine, itemsPayload, newUuid, totals, unitPrice } from '../lib/cart';
 import { amount, rs } from '../lib/format';
-import { useAction } from '../lib/ui';
+import { useAction, whereAmI } from '../lib/ui';
 
 const props = defineProps({ lines: Array, menu: Object });
 const emit = defineEmits(['close', 'placed', 'refresh']);
@@ -22,10 +22,14 @@ const saved = (() => {
 })();
 const form = reactive({ type: 'delivery', customer_name: '', customer_phone: '', address: '', delivery_area_id: null, ...saved, note: '' });
 const shop = computed(() => props.menu.shop);
-const area = computed(() => props.menu.areas.find((a) => a.id === form.delivery_area_id));
+// Sharing the location is the usual way; the list is for phones that cannot or people who prefer not to.
+const place = ref(null);
+const byList = ref(!shop.value.can_locate);
+const canDeliver = computed(() => shop.value.can_locate || props.menu.areas.length > 0);
+const area = computed(() => (byList.value ? props.menu.areas.find((a) => a.id === form.delivery_area_id) : place.value));
 watch(() => props.menu.areas, (areas) => {
-    if (!areas.length) form.type = 'pickup';
-    if (!area.value) form.delivery_area_id = null;
+    if (!canDeliver.value) form.type = 'pickup';
+    if (!areas.some((a) => a.id === form.delivery_area_id)) form.delivery_area_id = null;
 }, { immediate: true });
 
 const food = computed(() => totals(props.lines).total);
@@ -36,18 +40,26 @@ const short = computed(() => (charge.value && !area.value.charge ? shop.value.fr
 const areaOptions = computed(() => props.menu.areas.map((a) => ({ id: a.id, name: `${a.name} (${chargeFor(a) ? rs(chargeFor(a)) : 'free delivery'})` })));
 
 const { busy, run } = useAction();
+const locate = () => run(async () => {
+    const at = await whereAmI();
+    place.value = { ...at, ...(await api.post('/shop/distance', at)) };
+});
 let attempt = {};
-const place = () => run(async () => {
+const send = () => run(async () => {
     const { note, ...details } = form;
     localStorage.setItem('shop-details', JSON.stringify(details));
-    const body = { ...form, expected_total: food.value + charge.value, items: itemsPayload(props.lines) };
+    const where = byList.value ? {} : { lat: place.value.lat, lng: place.value.lng, delivery_area_id: null };
+    const body = { ...form, ...(form.type === 'delivery' && where), expected_total: food.value + charge.value, items: itemsPayload(props.lines) };
     // Pressing the button again after a lost connection must not order twice, so the same order keeps its id.
     const same = JSON.stringify(body);
     if (attempt.same !== same) attempt = { same, uuid: newUuid() };
     try {
         emit('placed', (await api.post('/shop/orders', { ...body, uuid: attempt.uuid })).data);
     } catch (error) {
-        if (error.status === 409 || error.status === 422) emit('refresh');
+        if (error.status === 409 || error.status === 422) {
+            emit('refresh');
+            if (place.value) place.value = { ...place.value, ...(await api.post('/shop/distance', { lat: place.value.lat, lng: place.value.lng }).catch(() => ({}))) };
+        }
         throw error;
     }
 });
@@ -65,19 +77,30 @@ const place = () => run(async () => {
                 </li>
             </ul>
         </template>
-        <form v-else id="order" class="space-y-4" @submit.prevent="place">
-            <div v-if="menu.areas.length" class="grid grid-cols-2 gap-2"><button v-for="(name, key) in { delivery: 'Deliver to me', pickup: 'I will pick it up' }" :key="key" type="button" class="choice" :aria-pressed="form.type === key" @click="form.type = key">{{ name }}</button></div>
+        <form v-else id="order" class="space-y-4" @submit.prevent="send">
+            <div v-if="canDeliver" class="grid grid-cols-2 gap-2"><button v-for="(name, key) in { delivery: 'Deliver to me', pickup: 'I will pick it up' }" :key="key" type="button" class="choice" :aria-pressed="form.type === key" @click="form.type = key">{{ name }}</button></div>
             <p v-else class="rounded-lg bg-mango-soft p-3">Pickup only for now, from {{ shop.address }}.</p>
             <Field v-model="form.customer_name" label="Name" maxlength="100" autocomplete="name" required />
             <Field v-model="form.customer_phone" label="Mobile number" type="tel" maxlength="20" autocomplete="tel" placeholder="0300 1234567" required hint="We call this number to confirm your order" />
             <template v-if="form.type === 'delivery'">
-                <Field v-model="form.delivery_area_id" label="Area" :options="areaOptions" required :hint="shop.night ? 'Free delivery is only in the daytime' : null" />
+                <div v-if="!byList">
+                    <p class="label">Where are you?</p>
+                    <div v-if="place" class="flex items-center justify-between gap-3 rounded-lg bg-mango-soft p-3"><span><strong>{{ place.km }} km from the cafe</strong><span class="block text-sm">Delivery {{ charge ? rs(charge) : 'is free' }}</span></span><button type="button" class="btn btn-small" :disabled="busy" @click="locate">Update</button></div>
+                    <button v-else type="button" class="btn min-h-14 w-full !border-mango !bg-mango text-lg" :disabled="busy" @click="locate">{{ busy ? 'Finding you' : 'Use my location' }}</button>
+                    <p class="mt-1 text-sm text-soft">Press this at the delivery address. We use it only for the charge and to guide the rider.</p>
+                    <button v-if="menu.areas.length" type="button" class="min-h-11 font-semibold underline" @click="byList = true">Choose my area from a list instead</button>
+                </div>
+                <div v-else>
+                    <Field v-model="form.delivery_area_id" label="Area" :options="areaOptions" required />
+                    <button v-if="shop.can_locate" type="button" class="min-h-11 font-semibold underline" @click="byList = false">Use my location instead</button>
+                </div>
+                <p v-if="shop.night" class="text-sm text-soft">Free delivery is only in the daytime.</p>
                 <Field v-model="form.address" label="Address and nearest landmark" maxlength="400" autocomplete="street-address" placeholder="House, street, near the mosque" required />
             </template>
             <Field v-model="form.note" label="Note (optional)" maxlength="255" placeholder="Less spicy" />
             <dl class="border-t border-dashed border-line pt-3">
                 <div class="flex justify-between"><dt>Food</dt><dd>{{ rs(food) }}</dd></div>
-                <div v-if="form.type === 'delivery'" class="flex justify-between"><dt>Delivery</dt><dd>{{ !area ? 'Choose your area' : charge ? rs(charge) : 'Free' }}</dd></div>
+                <div v-if="form.type === 'delivery'" class="flex justify-between"><dt>Delivery</dt><dd>{{ !area ? (byList ? 'Choose your area' : 'Needs your location') : charge ? rs(charge) : 'Free' }}</dd></div>
                 <div class="flex justify-between text-2xl font-bold"><dt>Total</dt><dd>{{ rs(food + charge) }}</dd></div>
             </dl>
             <p class="font-semibold">{{ form.type === 'delivery' ? 'Pay in cash when it arrives.' : 'Pay in cash when you pick it up.' }}</p>
@@ -86,7 +109,7 @@ const place = () => run(async () => {
         <template #footer>
             <p v-if="!shop.open" class="w-full px-1 font-semibold text-chilli">We are not taking online orders right now.</p>
             <button v-if="step === 'cart'" class="btn btn-main min-h-14 w-full justify-between text-lg" :disabled="!lines.length || !shop.open" @click="step = 'details'"><span>Continue</span><span>{{ rs(food) }}</span></button>
-            <template v-else><button class="btn min-h-14" @click="step = 'cart'">Back</button><button form="order" class="btn btn-main min-h-14 flex-1 text-lg" :disabled="busy || !shop.open || !lines.length">{{ busy ? 'Sending' : 'Place order' }}</button></template>
+            <template v-else><button class="btn min-h-14" @click="step = 'cart'">Back</button><button form="order" class="btn btn-main min-h-14 flex-1 text-lg" :disabled="busy || !shop.open || !lines.length || (form.type === 'delivery' && !area)">{{ busy ? 'Sending' : 'Place order' }}</button></template>
         </template>
     </Modal>
 </template>

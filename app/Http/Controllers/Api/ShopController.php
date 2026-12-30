@@ -8,6 +8,8 @@ use App\Models\DeliveryArea;
 use App\Models\OnlineOrder;
 use App\Models\Setting;
 use App\Services\OnlineOrderService;
+use App\Support\Delivery;
+use Illuminate\Http\Request;
 
 /** The only endpoints open to the public. Return nothing here that a customer should not see. */
 class ShopController extends Controller
@@ -21,9 +23,18 @@ class ShopController extends Controller
             'shop' => [
                 'name' => $s['business_name'], 'phone' => $s['business_phone'], 'address' => $s['business_address'],
                 'open' => OnlineOrderService::isOpen(), 'enabled' => (bool) $s['online_enabled'], 'opens' => $s['online_opens'], 'closes' => $s['online_closes'],
-                'free_from' => (float) $s['free_delivery_from'], 'night' => Setting::isBetween('night_starts', 'night_ends'),
+                'free_from' => (float) $s['free_delivery_from'], 'can_locate' => (bool) $s['shop_location'], 'night' => Setting::isBetween('night_starts', 'night_ends'),
             ],
         ];
+    }
+
+    /** Nothing is stored here; the location is kept only on an order. */
+    public function distance(Request $request)
+    {
+        $at = $request->validate(['lat' => 'required|numeric|between:-90,90', 'lng' => 'required|numeric|between:-180,180']);
+        $km = Delivery::kmFromShop($at['lat'], $at['lng']);
+
+        return ['km' => $km, 'charge' => Delivery::charge($km, INF), 'small_charge' => Delivery::charge($km, 0)];
     }
 
     public function order(StoreOrderRequest $request, OnlineOrderService $orders)

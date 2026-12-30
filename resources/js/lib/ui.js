@@ -20,13 +20,24 @@ export function useAction() {
             if (done) toast(done);
             return result ?? true;
         } catch (error) {
-            if (!(error.message && 'status' in error) && !error.offline) console.error(error);
+            if (error instanceof TypeError || error instanceof ReferenceError) console.error(error);
             toast(error.message, 'bad');
         } finally {
             busy.value = false;
         }
     };
     return { busy, run };
+}
+
+/** Where this device is now. Works only on https (or localhost) and only if the person allows it. */
+export async function whereAmI() {
+    if (!navigator.geolocation) throw new Error('This device cannot share its location.');
+    const { coords } = await new Promise((done, fail) => navigator.geolocation.getCurrentPosition(done, (e) => fail(new Error(
+        e.code === 1 ? 'Location is not allowed. Turn it on for this site in the browser settings, or continue without it.' : 'Your location could not be found. Turn on GPS and try again.',
+    )), { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 }));
+    // A computer guessing from its internet line can be kilometres out, which would charge the wrong amount.
+    if (coords.accuracy > 300) throw new Error('The location is not exact enough. Turn on GPS and try again outside or near a window.');
+    return { lat: Number(coords.latitude.toFixed(6)), lng: Number(coords.longitude.toFixed(6)) };
 }
 
 /** Load data when the page opens, with loading and error states. */

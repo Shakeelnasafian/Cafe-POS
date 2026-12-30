@@ -27,12 +27,15 @@ class SettingController extends Controller
             'block_short_stock' => 'required|boolean',
             'online_opens' => 'sometimes|required|date_format:H:i',
             'online_closes' => 'sometimes|required|date_format:H:i',
+            'shop_location' => ['nullable', 'string', 'regex:/^-?\d{1,2}(\.\d+)?, ?-?\d{1,3}(\.\d+)?$/'],
+            'delivery_max_km' => 'sometimes|required|numeric|min:0.1|max:100',
+            'delivery_road_extra' => 'sometimes|required|integer|min:0|max:100',
             'delivery_per_km' => 'sometimes|required|numeric|min:0|max:9999',
             'free_delivery_km' => 'sometimes|required|numeric|min:0|max:100',
             'free_delivery_from' => 'sometimes|required|numeric|min:0|max:999999',
             'night_starts' => 'sometimes|required|date_format:H:i',
             'night_ends' => 'sometimes|required|date_format:H:i',
-        ]);
+        ], ['shop_location.regex' => 'Write the cafe location as two numbers from Google Maps, such as 34.012345, 71.123456.']);
         // Admin decides whether short stock stops a sale.
         if (! $request->user()->allows('users.manage')) {
             unset($data['block_short_stock']);

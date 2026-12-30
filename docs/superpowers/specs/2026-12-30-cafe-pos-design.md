@@ -62,7 +62,10 @@ The owner widened the scope: customers order from a public page. Cash on deliver
 
 - **Addresses.** Customers use `/`; staff use `/staff`.
 - **Delivery charge.** Rs 50 per km. Free only within 2 km, before 6 pm, for orders of Rs 800 or more; smaller orders are taken and
-  pay. All four numbers are settings. Customers choose an area from a list and each area has a distance, so there are no maps or GPS.
+  pay. All four numbers are settings. The customer's phone shares its
+  location and our server measures the distance to the cafe: a straight line plus 30% for roads, with no paid service. The location is kept on the
+  order for the rider's map. Customers who do not share it choose an area from a list, each with a distance. Exact road distance could
+  come later from OSRM on the same VPS, replacing `Delivery::kmFromShop` only.
 - **Flow.** new -> accepted -> on the way (or ready, for pickup) -> completed. Also rejected, and cancelled after acceptance.
 - **Stock** is deducted on acceptance. The sale is `pending` until completed, and reports count completed sales only, so cash on
   delivery is not income until it arrives. Refusal at the door is a normal cancelled sale (Admin/Manager), recorded as wastage.

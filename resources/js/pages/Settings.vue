@@ -5,7 +5,7 @@ import Modal from '../components/Modal.vue';
 import PageHead from '../components/PageHead.vue';
 import { api } from '../lib/api';
 import { rs } from '../lib/format';
-import { useAction, useLoad } from '../lib/ui';
+import { useAction, useLoad, whereAmI } from '../lib/ui';
 import { useAuth } from '../stores/auth';
 import { useCatalog } from '../stores/catalog';
 
@@ -29,6 +29,10 @@ const removeArea = () => run(async () => {
     area.value = null;
     areas.reload();
 }, 'Area deleted');
+const locateCafe = () => run(async () => {
+    const at = await whereAmI();
+    form.shop_location = `${at.lat}, ${at.lng}`;
+}, 'Location found. Press Save settings to keep it.');
 const hours = Object.fromEntries(Array.from({ length: 13 }, (_, h) => [h, h === 0 ? 'Midnight' : h === 12 ? 'Noon' : `${h} am`]));
 </script>
 <template>
@@ -49,13 +53,17 @@ const hours = Object.fromEntries(Array.from({ length: 13 }, (_, h) => [h, h === 
             <p class="text-soft">Turn online orders on or off from the Orders page.</p>
             <div class="grid grid-cols-2 gap-4"><Field v-model="form.online_opens" label="Open from" type="time" required /><Field v-model="form.online_closes" label="Until" type="time" required /></div>
             <h2 class="border-t border-line pt-4">Delivery charges</h2>
-            <div class="grid grid-cols-2 gap-4"><Field v-model="form.delivery_per_km" label="Charge per km (Rs)" type="number" min="0" required /><Field v-model="form.free_delivery_km" label="Free within (km)" type="number" min="0" required /><Field v-model="form.night_starts" label="Free delivery stops at" type="time" required /><Field v-model="form.night_ends" label="And starts again at" type="time" required /></div>
+            <div>
+                <Field v-model="form.shop_location" label="Where the cafe is" placeholder="34.012345, 71.123456" hint="Stand in the cafe with your phone and press the button, or copy the two numbers from Google Maps. Until this is set, customers choose from the areas below." />
+                <button type="button" class="btn btn-small mt-2" :disabled="busy" @click="locateCafe">Use this device's location</button>
+            </div>
+            <div class="grid grid-cols-2 gap-4"><Field v-model="form.delivery_per_km" label="Charge per km (Rs)" type="number" min="0" required /><Field v-model="form.free_delivery_km" label="Free within (km)" type="number" min="0" required /><Field v-model="form.delivery_max_km" label="Farthest delivery (km)" type="number" min="0.1" required /><Field v-model="form.delivery_road_extra" label="Extra for roads (%)" type="number" min="0" max="100" required hint="Roads are longer than a straight line" /><Field v-model="form.night_starts" label="Free delivery stops at" type="time" required /><Field v-model="form.night_ends" label="And starts again at" type="time" required /></div>
             <Field v-model="form.free_delivery_from" label="Free delivery needs an order of (Rs)" type="number" min="0" required hint="Smaller orders are still taken, and pay the charge per km." />
             <button class="btn btn-main" :disabled="busy">Save settings</button>
         </form>
         <section v-if="page.data && auth.can('areas.manage')" class="panel mt-5 p-5">
             <div class="mb-2 flex items-center justify-between gap-3"><h2>Delivery areas</h2><button class="btn btn-small" @click="area = { name: '', km: null, is_active: true }">Add area</button></div>
-            <p class="mb-3 text-soft">Customers choose one of these. The charge is worked out from the distance.</p>
+            <p class="mb-3 text-soft">For customers who do not share their location. The charge is worked out from the distance.</p>
             <p v-if="!areas.data?.data.length" class="py-4 text-soft">No areas yet, so customers can only order for pickup.</p>
             <ul class="divide-y divide-line"><li v-for="a in areas.data?.data" :key="a.id" class="flex items-center justify-between gap-3 py-2"><span><strong>{{ a.name }}</strong><span v-if="!a.is_active" class="tag ml-2 bg-mango-soft">Off</span><span class="block text-sm text-soft">{{ a.km }} km, {{ rs(Math.round(a.km * form.delivery_per_km)) }}{{ a.km <= form.free_delivery_km ? ' or free' : '' }}</span></span><button class="btn btn-small" @click="area = { ...a }">Edit</button></li></ul>
         </section>

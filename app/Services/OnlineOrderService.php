@@ -8,6 +8,7 @@ use App\Models\DeliveryArea;
 use App\Models\OnlineOrder;
 use App\Models\Setting;
 use App\Models\User;
+use App\Support\Delivery;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -39,11 +40,16 @@ class OnlineOrderService
         // Prices always come from our menu, never from the customer's device.
         $lines = $this->sales->price($data['items']);
         $subtotal = round(array_sum(array_column($lines, 'line_total')), 2);
-        $area = $data['type'] === 'delivery' ? DeliveryArea::where('is_active', true)->find($data['delivery_area_id']) : null;
-        if ($data['type'] === 'delivery' && ! $area) {
+        $delivery = $data['type'] === 'delivery';
+        // The phone's location is exact, so it wins over an area from the list.
+        $located = $delivery && isset($data['lat']);
+        $km = $located ? Delivery::kmFromShop($data['lat'], $data['lng']) : null;
+        $area = $delivery && ! $located ? DeliveryArea::where('is_active', true)->find($data['delivery_area_id'] ?? null) : null;
+        if ($delivery && ! $located && ! $area) {
             throw ValidationException::withMessages(['delivery_area_id' => 'We do not deliver to this area now. Choose another or pick up.']);
         }
-        $charge = $area?->charge($subtotal) ?? 0.0;
+        $km ??= $area?->km;
+        $charge = $delivery ? Delivery::charge($km, $subtotal) : 0.0;
         $total = round($subtotal + $charge, 2);
         if (isset($data['expected_total']) && abs($data['expected_total'] - $total) >= 0.01) {
             throw new PricesChanged($total);
@@ -53,7 +59,8 @@ class OnlineOrderService
             return OnlineOrder::create([
                 'uuid' => $data['uuid'], 'token' => Str::random(32), 'type' => $data['type'],
                 'customer_name' => $data['customer_name'], 'customer_phone' => $data['customer_phone'],
-                'address' => $area ? $data['address'] : null, 'area' => $area?->name, 'note' => $data['note'] ?? null,
+                'address' => $delivery ? $data['address'] : null, 'area' => $located ? "$km km from the cafe" : $area?->name, 'km' => $km,
+                'lat' => $located ? $data['lat'] : null, 'lng' => $located ? $data['lng'] : null, 'note' => $data['note'] ?? null,
                 'items' => array_map(fn ($l) => array_diff_key($l, ['unit_cost' => 1]), $lines),
                 'subtotal' => $subtotal, 'delivery_charge' => $charge, 'total' => $total,
             ])->refresh();

@@ -58,6 +58,36 @@ class OnlineOrderTest extends TestCase
         $this->getJson('/api/v1/shop')->assertJsonPath('areas.0.charge', 100)->assertJsonPath('areas.1.charge', 150)->assertJsonPath('shop.open', true);
     }
 
+    public function test_the_charge_follows_the_customers_location(): void
+    {
+        // Before the owner sets where the cafe is, there is nothing to measure from.
+        $this->getJson('/api/v1/shop')->assertJsonPath('shop.can_locate', false);
+        $this->postJson('/api/v1/shop/distance', ['lat' => 34.0, 'lng' => 71.0])->assertUnprocessable();
+
+        Setting::write(['shop_location' => '34.000000,71.000000', 'delivery_road_extra' => 0, 'delivery_max_km' => 5]);
+        $this->getJson('/api/v1/shop')->assertJsonPath('shop.can_locate', true);
+        // One degree of latitude is 111.2 km.
+        $near = ['lat' => 34.0 + 1.5 / 111.195, 'lng' => 71.0];
+        $far = ['lat' => 34.0, 'lng' => 71.0 + 3 / (111.195 * cos(deg2rad(34)))];
+        $this->postJson('/api/v1/shop/distance', $near)->assertOk()->assertJson(['km' => 1.5, 'charge' => 0, 'small_charge' => 75]);
+        $this->postJson('/api/v1/shop/distance', $far)->assertJson(['km' => 3, 'charge' => 150, 'small_charge' => 150]);
+
+        $token = $this->place($far + ['delivery_area_id' => null])->assertCreated()->assertJsonPath('data.delivery_charge', 150)->json('data.token');
+        $this->assertSame([34.0, 3.0], [OnlineOrder::sole()->lat, OnlineOrder::sole()->km]);
+        $this->assertStringNotContainsString('71.0', $this->getJson("/api/v1/shop/orders/$token")->getContent());
+        $this->actAs('cashier');
+        $this->getJson('/api/v1/orders')->assertJsonPath('data.0.km', 3);
+        // Location wins over an area, so nobody can pick a nearer one.
+        $this->place($far + ['delivery_area_id' => $this->near->id])->assertJsonPath('data.delivery_charge', 150);
+
+        Setting::write(['delivery_road_extra' => 30]);
+        $this->postJson('/api/v1/shop/distance', $far)->assertJson(['km' => 3.9, 'charge' => 195]);
+        $tooFar = ['lat' => 34.1, 'lng' => 71.0];
+        $this->postJson('/api/v1/shop/distance', $tooFar)->assertUnprocessable()->assertJsonValidationErrors('location');
+        $this->place($tooFar + ['delivery_area_id' => null])->assertUnprocessable()->assertJsonValidationErrors('location');
+        $this->place(['lat' => 34.0, 'delivery_area_id' => null])->assertUnprocessable();
+    }
+
     public function test_a_small_order_is_taken_but_pays_for_delivery(): void
     {
         $small = ['items' => [['type' => 'product', 'id' => $this->drink->id, 'quantity' => 1]]];

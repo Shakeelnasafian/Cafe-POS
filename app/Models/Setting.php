@@ -21,6 +21,10 @@ class Setting extends Model
         'online_enabled' => false,
         'online_opens' => '11:00',
         'online_closes' => '02:00',
+        // Where the cafe is, as "latitude,longitude". Customers can share their location once this is set.
+        'shop_location' => null,
+        'delivery_max_km' => 5,
+        'delivery_road_extra' => 30,
         'delivery_per_km' => 50,
         'free_delivery_km' => 2,
         'free_delivery_from' => 0,
