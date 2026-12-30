@@ -27,7 +27,7 @@ async function submit() {
 <template>
     <div class="grid min-h-dvh place-items-center bg-mango p-4">
         <form class="torn w-full max-w-sm bg-white px-7 pt-8 !pb-10" @submit.prevent="submit">
-            <img src="/logo.svg" width="500" height="336" class="mx-auto mb-5 w-52" alt="Watan Cafe" />
+            <img src="/logo.svg" width="500" height="300" class="mx-auto mb-5 w-52" alt="Watan Cafe" />
             <h1 class="mb-4 text-center">Staff sign in</h1>
             <div class="space-y-4">
                 <Field v-model="username" label="Username" autocomplete="username" autocapitalize="none" required autofocus />

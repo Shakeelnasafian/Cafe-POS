@@ -67,7 +67,7 @@ function placed(order) {
     <div class="min-h-dvh pb-24">
         <header class="bg-mango">
             <div class="mx-auto flex max-w-5xl flex-wrap items-center gap-x-8 gap-y-1 px-4 py-3">
-                <a href="/" class="shrink-0" @click.prevent="go('/')"><img src="/logo.svg" width="500" height="336" class="h-32 w-auto sm:h-44" :alt="shop?.name ?? 'Watan Cafe'" /></a>
+                <a href="/" class="shrink-0" @click.prevent="go('/')"><img src="/logo.svg" width="500" height="300" class="h-28 w-auto sm:h-40" :alt="shop?.name ?? 'Watan Cafe'" /></a>
                 <div v-if="shop" class="min-w-0 flex-1 basis-56">
                     <h1 class="text-2xl sm:text-4xl">{{ token ? 'Your order' : 'Order for delivery or pickup' }}</h1>
                     <p>{{ shop.address }}</p>
