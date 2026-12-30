@@ -27,7 +27,7 @@ async function submit() {
 <template>
     <div class="grid min-h-dvh place-items-center bg-leaf-deep p-4">
         <form class="torn w-full max-w-sm bg-white px-7 pt-8 !pb-10" @submit.prevent="submit">
-            <h1 class="mb-6">Sign in to Cafe POS</h1>
+            <h1 class="mb-6">Sign in to Watan Cafe</h1>
             <div class="space-y-4">
                 <Field v-model="username" label="Username" autocomplete="username" autocapitalize="none" required autofocus />
                 <Field v-model="password" label="Password" type="password" autocomplete="current-password" required />

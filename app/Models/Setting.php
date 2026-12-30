@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Cache;
 class Setting extends Model
 {
     public const DEFAULTS = [
-        'business_name' => 'My Cafe',
+        'business_name' => 'Watan Cafe',
         'business_address' => '',
         'business_phone' => '',
         'bill_footer' => 'Thank you for your visit',
