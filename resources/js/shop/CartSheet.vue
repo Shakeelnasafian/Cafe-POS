@@ -29,9 +29,11 @@ watch(() => props.menu.areas, (areas) => {
 }, { immediate: true });
 
 const food = computed(() => totals(props.lines).total);
-const charge = computed(() => (form.type === 'delivery' ? area.value?.charge ?? 0 : 0));
-const short = computed(() => (form.type === 'delivery' ? Math.max(0, shop.value.min_order - food.value) : 0));
-const areaOptions = computed(() => props.menu.areas.map((a) => ({ id: a.id, name: `${a.name} (${a.charge ? rs(a.charge) : 'free delivery'})` })));
+const chargeFor = (a) => (food.value >= shop.value.free_from ? a.charge : a.small_charge);
+const charge = computed(() => (form.type === 'delivery' && area.value ? chargeFor(area.value) : 0));
+// How much more food would make delivery free.
+const short = computed(() => (charge.value && !area.value.charge ? shop.value.free_from - food.value : 0));
+const areaOptions = computed(() => props.menu.areas.map((a) => ({ id: a.id, name: `${a.name} (${chargeFor(a) ? rs(chargeFor(a)) : 'free delivery'})` })));
 
 const { busy, run } = useAction();
 let attempt = {};
@@ -79,12 +81,12 @@ const place = () => run(async () => {
                 <div class="flex justify-between text-2xl font-bold"><dt>Total</dt><dd>{{ rs(food + charge) }}</dd></div>
             </dl>
             <p class="font-semibold">{{ form.type === 'delivery' ? 'Pay in cash when it arrives.' : 'Pay in cash when you pick it up.' }}</p>
-            <p v-if="short" class="rounded-lg bg-mango-soft p-3">Delivery starts at {{ rs(shop.min_order) }}. Add {{ rs(short) }} more, or choose pickup.</p>
+            <p v-if="short" class="rounded-lg bg-mango-soft p-3">Add {{ rs(short) }} more food and delivery is free.</p>
         </form>
         <template #footer>
             <p v-if="!shop.open" class="w-full px-1 font-semibold text-chilli">We are not taking online orders right now.</p>
             <button v-if="step === 'cart'" class="btn btn-main min-h-14 w-full justify-between text-lg" :disabled="!lines.length || !shop.open" @click="step = 'details'"><span>Continue</span><span>{{ rs(food) }}</span></button>
-            <template v-else><button class="btn min-h-14" @click="step = 'cart'">Back</button><button form="order" class="btn btn-main min-h-14 flex-1 text-lg" :disabled="busy || short > 0 || !shop.open || !lines.length">{{ busy ? 'Sending' : 'Place order' }}</button></template>
+            <template v-else><button class="btn min-h-14" @click="step = 'cart'">Back</button><button form="order" class="btn btn-main min-h-14 flex-1 text-lg" :disabled="busy || !shop.open || !lines.length">{{ busy ? 'Sending' : 'Place order' }}</button></template>
         </template>
     </Modal>
 </template>

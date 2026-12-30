@@ -48,10 +48,10 @@ class WatanMenuSeeder extends Seeder
             'business_name' => 'Watan Cafe',
             'business_address' => 'Shakoor Road, near Jamia Tadrees Ul Quran, Mandani',
             'business_phone' => '0345 4047738, 0304 5738363',
-            'online_min_order' => 800,
+            'free_delivery_from' => 800,
         ]);
         // Switched off until the owner fills in the night and long-distance charges.
-        DeliveryArea::firstOrCreate(['name' => 'Within 2 km of the cafe'], ['is_active' => false]);
+        DeliveryArea::firstOrCreate(['name' => 'Within 2 km of the cafe'], ['night_charge' => 100, 'is_active' => false]);
         DeliveryArea::firstOrCreate(['name' => 'More than 2 km away'], ['is_active' => false]);
     }
 

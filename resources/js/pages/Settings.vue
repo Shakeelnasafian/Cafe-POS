@@ -48,7 +48,7 @@ const hours = Object.fromEntries(Array.from({ length: 13 }, (_, h) => [h, h === 
             <h2 class="border-t border-line pt-4">Online orders</h2>
             <p class="text-soft">Turn online orders on or off from the Orders page.</p>
             <div class="grid grid-cols-2 gap-4"><Field v-model="form.online_opens" label="Open from" type="time" required /><Field v-model="form.online_closes" label="Until" type="time" required /><Field v-model="form.night_starts" label="Night charges start" type="time" required /><Field v-model="form.night_ends" label="Night charges end" type="time" required /></div>
-            <Field v-model="form.online_min_order" label="Smallest order for delivery (Rs)" type="number" min="0" required hint="Food only, without the delivery charge. Pickup has no minimum." />
+            <Field v-model="form.free_delivery_from" label="Free delivery needs an order of (Rs)" type="number" min="0" required hint="Where the day charge is 0, a smaller daytime order pays the night charge instead." />
             <button class="btn btn-main" :disabled="busy">Save settings</button>
         </form>
         <section v-if="page.data && auth.can('areas.manage')" class="panel mt-5 p-5">

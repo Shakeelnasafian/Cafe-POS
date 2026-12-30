@@ -10,9 +10,12 @@ class DeliveryArea extends Model
 
     protected $casts = ['day_charge' => 'float', 'night_charge' => 'float', 'is_active' => 'boolean'];
 
-    /** Near areas are usually free in the day; every area can have a night charge. */
-    public function charge(): float
+    /** Free daytime delivery is for orders large enough; smaller ones pay the usual (night) charge. */
+    public function charge(float $food): float
     {
-        return Setting::isBetween('night_starts', 'night_ends') ? $this->night_charge : $this->day_charge;
+        $free = $this->day_charge == 0 && $food >= (float) Setting::read('free_delivery_from');
+        $night = Setting::isBetween('night_starts', 'night_ends');
+
+        return $night || ($this->day_charge == 0 && ! $free) ? $this->night_charge : $this->day_charge;
     }
 }

@@ -40,7 +40,8 @@ class WatanMenuTest extends TestCase
         $this->assertSame(['Large', 'XL'], Product::where('name', 'Crown Crust Pizza')->sole()->variants->pluck('name')->all());
         $this->assertSame(19, Deal::count());
         $this->assertSame(3400.0, Deal::where('name', '5 Person Meal')->sole()->price);
-        $this->assertEquals(800, Setting::read('online_min_order'));
+        $this->assertEquals(800, Setting::read('free_delivery_from'));
+        $this->assertSame('18:00', Setting::read('night_starts'));
         // Everything that can be sold has a recipe, each marked as a guess until the kitchen checks it.
         $this->assertSame([], ProductVariant::doesntHave('recipe')->with('product')->get()->map->label()->all());
         $this->assertSame(0, ProductVariant::where('recipe_is_estimate', false)->count());

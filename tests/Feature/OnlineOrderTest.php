@@ -27,7 +27,7 @@ class OnlineOrderTest extends TestCase
     {
         parent::setUp();
         Carbon::setTestNow('2026-03-10 14:00');
-        Setting::write(['online_enabled' => true, 'online_opens' => '11:00', 'online_closes' => '02:00', 'night_starts' => '19:00', 'night_ends' => '06:00', 'online_min_order' => 200]);
+        Setting::write(['online_enabled' => true, 'online_opens' => '11:00', 'online_closes' => '02:00', 'night_starts' => '19:00', 'night_ends' => '06:00', 'free_delivery_from' => 200]);
         $this->bottle = $this->item('Drink', 'bottle', 10, 60);
         $this->drink = $this->variant('Drink', 100, [$this->bottle->id => 1]);
         $this->near = DeliveryArea::create(['name' => 'Near', 'day_charge' => 0, 'night_charge' => 80]);
@@ -56,6 +56,15 @@ class OnlineOrderTest extends TestCase
         $this->place(['customer_phone' => '03001234568'])->assertJsonPath('data.delivery_charge', 80);
         $this->place(['customer_phone' => '03001234568', 'type' => 'pickup', 'address' => null, 'delivery_area_id' => null])->assertJsonPath('data.delivery_charge', 0);
         $this->getJson('/api/v1/shop')->assertJsonPath('areas.0.charge', 200)->assertJsonPath('shop.open', true);
+    }
+
+    public function test_a_small_order_is_taken_but_pays_for_delivery(): void
+    {
+        $small = ['items' => [['type' => 'product', 'id' => $this->drink->id, 'quantity' => 1]]];
+        $this->place($small)->assertCreated()->assertJsonPath('data.delivery_charge', 80);
+        $this->place(['delivery_area_id' => $this->far->id] + $small)->assertJsonPath('data.delivery_charge', 120);
+        $this->place(['type' => 'pickup', 'address' => null, 'delivery_area_id' => null] + $small)->assertJsonPath('data.delivery_charge', 0);
+        $this->place(['customer_phone' => '03001234568', 'items' => [['type' => 'product', 'id' => $this->drink->id, 'quantity' => 2]]])->assertJsonPath('data.delivery_charge', 0);
     }
 
     public function test_the_whole_journey_from_order_to_money(): void
@@ -130,7 +139,6 @@ class OnlineOrderTest extends TestCase
         $this->place(['customer_phone' => '12345'])->assertUnprocessable()->assertJsonValidationErrors('customer_phone');
         $this->place(['address' => ''])->assertJsonValidationErrors('address');
         $this->place(['delivery_area_id' => null])->assertJsonValidationErrors('delivery_area_id');
-        $this->place(['items' => [['type' => 'product', 'id' => $this->drink->id, 'quantity' => 1]]])->assertJsonValidationErrors('items');
         Setting::write(['online_enabled' => false]);
         $this->place()->assertJsonValidationErrors('shop');
         Setting::write(['online_enabled' => true]);

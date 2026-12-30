@@ -39,15 +39,11 @@ class OnlineOrderService
         // Prices always come from our menu, never from the customer's device.
         $lines = $this->sales->price($data['items']);
         $subtotal = round(array_sum(array_column($lines, 'line_total')), 2);
-        $minimum = (float) Setting::read('online_min_order');
-        if ($data['type'] === 'delivery' && $subtotal < $minimum) {
-            throw ValidationException::withMessages(['items' => 'The smallest order we deliver is Rs '.number_format($minimum).'.']);
-        }
         $area = $data['type'] === 'delivery' ? DeliveryArea::where('is_active', true)->find($data['delivery_area_id']) : null;
         if ($data['type'] === 'delivery' && ! $area) {
             throw ValidationException::withMessages(['delivery_area_id' => 'We do not deliver to this area now. Choose another or pick up.']);
         }
-        $charge = $area?->charge() ?? 0.0;
+        $charge = $area?->charge($subtotal) ?? 0.0;
         $total = round($subtotal + $charge, 2);
         if (isset($data['expected_total']) && abs($data['expected_total'] - $total) >= 0.01) {
             throw new PricesChanged($total);

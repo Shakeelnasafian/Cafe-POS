@@ -21,8 +21,8 @@ class Setting extends Model
         'online_enabled' => false,
         'online_opens' => '11:00',
         'online_closes' => '02:00',
-        'online_min_order' => 0,
-        'night_starts' => '19:00',
+        'free_delivery_from' => 0,
+        'night_starts' => '18:00',
         'night_ends' => '06:00',
     ];
 

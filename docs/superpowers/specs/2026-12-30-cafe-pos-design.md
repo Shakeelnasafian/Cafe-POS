@@ -62,7 +62,7 @@ The owner widened the scope: customers order from a public page. Cash on deliver
 
 - **Addresses.** Customers use `/`; staff use `/staff`.
 - **Delivery charge.** Free within 2 km in the day, paid beyond that, always paid at night. Held as a day and a night charge per
-  area, chosen by the customer from a list. No maps or GPS: a list works on every phone and cannot be placed out of range.
+  area. Where the day charge is 0, only orders from `free_delivery_from` (Rs 800) are free; smaller ones pay the night charge. The area is chosen by the customer from a list. No maps or GPS: a list works on every phone and cannot be placed out of range.
 - **Flow.** new -> accepted -> on the way (or ready, for pickup) -> completed. Also rejected, and cancelled after acceptance.
 - **Stock** is deducted on acceptance. The sale is `pending` until completed, and reports count completed sales only, so cash on
   delivery is not income until it arrives. Refusal at the door is a normal cancelled sale (Admin/Manager), recorded as wastage.

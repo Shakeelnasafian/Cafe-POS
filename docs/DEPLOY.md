@@ -57,7 +57,7 @@ php artisan migrate --force && php artisan optimize && sudo systemctl reload php
 
 Customers use `https://your-domain/`; staff use `https://your-domain/staff`. Orders are off until you start them:
 
-1. **Settings:** set the hours, the night hours and the smallest order. Edit each delivery area's day and night charge, then tick *Deliver here now*.
+1. **Settings:** set the hours, the night hours and the order size for free delivery. Edit each delivery area's day and night charge, then tick *Deliver here now*.
 2. **Orders:** press *Start taking orders*. Keep this app open on the till; it rings until someone answers.
 
 ## On each device

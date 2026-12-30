@@ -27,7 +27,7 @@ class SettingController extends Controller
             'block_short_stock' => 'required|boolean',
             'online_opens' => 'sometimes|required|date_format:H:i',
             'online_closes' => 'sometimes|required|date_format:H:i',
-            'online_min_order' => 'sometimes|required|numeric|min:0|max:999999',
+            'free_delivery_from' => 'sometimes|required|numeric|min:0|max:999999',
             'night_starts' => 'sometimes|required|date_format:H:i',
             'night_ends' => 'sometimes|required|date_format:H:i',
         ]);
