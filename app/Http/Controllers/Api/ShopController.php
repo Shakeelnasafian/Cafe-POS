@@ -17,7 +17,7 @@ class ShopController extends Controller
         $s = Setting::values();
 
         return CatalogController::menu() + [
-            'areas' => DeliveryArea::where('is_active', true)->orderBy('name')->get()->map(fn ($a) => ['id' => $a->id, 'name' => $a->name, 'charge' => $a->charge(INF), 'small_charge' => $a->charge(0)]),
+            'areas' => DeliveryArea::where('is_active', true)->orderBy('km')->orderBy('name')->get()->map(fn ($a) => ['id' => $a->id, 'name' => $a->name, 'charge' => $a->charge(INF), 'small_charge' => $a->charge(0)]),
             'shop' => [
                 'name' => $s['business_name'], 'phone' => $s['business_phone'], 'address' => $s['business_address'],
                 'open' => OnlineOrderService::isOpen(), 'enabled' => (bool) $s['online_enabled'], 'opens' => $s['online_opens'], 'closes' => $s['online_closes'],

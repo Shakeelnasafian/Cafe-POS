@@ -30,8 +30,8 @@ class OnlineOrderTest extends TestCase
         Setting::write(['online_enabled' => true, 'online_opens' => '11:00', 'online_closes' => '02:00', 'night_starts' => '19:00', 'night_ends' => '06:00', 'free_delivery_from' => 200]);
         $this->bottle = $this->item('Drink', 'bottle', 10, 60);
         $this->drink = $this->variant('Drink', 100, [$this->bottle->id => 1]);
-        $this->near = DeliveryArea::create(['name' => 'Near', 'day_charge' => 0, 'night_charge' => 80]);
-        $this->far = DeliveryArea::create(['name' => 'Far', 'day_charge' => 120, 'night_charge' => 200]);
+        $this->near = DeliveryArea::create(['name' => 'Near', 'km' => 2]);
+        $this->far = DeliveryArea::create(['name' => 'Far', 'km' => 3]);
     }
 
     private function order(array $extra = []): array
@@ -51,18 +51,18 @@ class OnlineOrderTest extends TestCase
     public function test_delivery_is_free_nearby_in_the_day_and_paid_far_away_or_at_night(): void
     {
         $this->place()->assertCreated()->assertJsonPath('data.delivery_charge', 0)->assertJsonPath('data.total', 300);
-        $this->place(['delivery_area_id' => $this->far->id])->assertJsonPath('data.delivery_charge', 120)->assertJsonPath('data.total', 420);
+        $this->place(['delivery_area_id' => $this->far->id])->assertJsonPath('data.delivery_charge', 150)->assertJsonPath('data.total', 450);
         Carbon::setTestNow('2026-03-11 01:00');
-        $this->place(['customer_phone' => '03001234568'])->assertJsonPath('data.delivery_charge', 80);
+        $this->place(['customer_phone' => '03001234568'])->assertJsonPath('data.delivery_charge', 100);
         $this->place(['customer_phone' => '03001234568', 'type' => 'pickup', 'address' => null, 'delivery_area_id' => null])->assertJsonPath('data.delivery_charge', 0);
-        $this->getJson('/api/v1/shop')->assertJsonPath('areas.0.charge', 200)->assertJsonPath('shop.open', true);
+        $this->getJson('/api/v1/shop')->assertJsonPath('areas.0.charge', 100)->assertJsonPath('areas.1.charge', 150)->assertJsonPath('shop.open', true);
     }
 
     public function test_a_small_order_is_taken_but_pays_for_delivery(): void
     {
         $small = ['items' => [['type' => 'product', 'id' => $this->drink->id, 'quantity' => 1]]];
-        $this->place($small)->assertCreated()->assertJsonPath('data.delivery_charge', 80);
-        $this->place(['delivery_area_id' => $this->far->id] + $small)->assertJsonPath('data.delivery_charge', 120);
+        $this->place($small)->assertCreated()->assertJsonPath('data.delivery_charge', 100);
+        $this->place(['delivery_area_id' => $this->far->id] + $small)->assertJsonPath('data.delivery_charge', 150);
         $this->place(['type' => 'pickup', 'address' => null, 'delivery_area_id' => null] + $small)->assertJsonPath('data.delivery_charge', 0);
         $this->place(['customer_phone' => '03001234568', 'items' => [['type' => 'product', 'id' => $this->drink->id, 'quantity' => 2]]])->assertJsonPath('data.delivery_charge', 0);
     }
@@ -80,7 +80,7 @@ class OnlineOrderTest extends TestCase
         $this->assertSame(7.0, $this->bottle->fresh()->stock);
 
         $sale = Sale::sole();
-        $this->assertSame(['pending', 'online', 420.0, 120.0], [$sale->status, $sale->source, $sale->total, $sale->delivery_charge]);
+        $this->assertSame(['pending', 'online', 450.0, 150.0], [$sale->status, $sale->source, $sale->total, $sale->delivery_charge]);
         $day = '2026-03-10';
         $this->assertSame(0.0, app(ReportService::class)->profit($day, $day)['sales'], 'cash on delivery is not income yet');
 
@@ -90,7 +90,7 @@ class OnlineOrderTest extends TestCase
         $this->postJson("/api/v1/orders/$id/advance")->assertUnprocessable();
 
         $profit = app(ReportService::class)->profit($day, $day);
-        $this->assertSame([300.0, 120.0, 420.0, 180.0, 240.0], [$profit['gross'], $profit['delivery'], $profit['sales'], $profit['cost'], $profit['profit']]);
+        $this->assertSame([300.0, 150.0, 450.0, 180.0, 270.0], [$profit['gross'], $profit['delivery'], $profit['sales'], $profit['cost'], $profit['profit']]);
         $this->assertSame(7.0, $this->bottle->fresh()->stock);
     }
 
@@ -177,12 +177,12 @@ class OnlineOrderTest extends TestCase
         $this->actAs('manager');
         $this->getJson('/api/v1/orders')->assertOk();
         $this->postJson("/api/v1/orders/$id/accept")->assertForbidden();
-        $this->postJson('/api/v1/delivery-areas', ['name' => 'New', 'day_charge' => 0, 'night_charge' => 50])->assertCreated();
+        $this->postJson('/api/v1/delivery-areas', ['name' => 'New', 'km' => 4.5])->assertCreated();
         $this->actAs('inventory_manager');
         $this->getJson('/api/v1/orders')->assertForbidden();
         $this->actAs('cashier');
         $this->putJson('/api/v1/orders/taking', ['enabled' => false])->assertOk();
         $this->assertFalse(Setting::read('online_enabled'));
-        $this->postJson('/api/v1/delivery-areas', ['name' => 'X', 'day_charge' => 0, 'night_charge' => 0])->assertForbidden();
+        $this->postJson('/api/v1/delivery-areas', ['name' => 'X', 'km' => 1])->assertForbidden();
     }
 }

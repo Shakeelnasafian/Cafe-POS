@@ -59,7 +59,7 @@ class OrderController extends Controller
 
     public function areas()
     {
-        return ['data' => DeliveryArea::orderBy('name')->get()];
+        return ['data' => DeliveryArea::orderBy('km')->orderBy('name')->get()];
     }
 
     public function saveArea(Request $request, ?DeliveryArea $area = null)
@@ -67,11 +67,10 @@ class OrderController extends Controller
         $area ??= new DeliveryArea;
         $area->fill($request->validate([
             'name' => ['required', 'string', 'max:100', Rule::unique('delivery_areas')->ignore($area)],
-            'day_charge' => 'required|numeric|min:0|max:99999',
-            'night_charge' => 'required|numeric|min:0|max:99999',
+            'km' => 'required|numeric|min:0.1|max:100',
             'is_active' => 'boolean',
         ]))->save();
-        ActivityLog::record('area.saved', "Delivery area {$area->name}: day Rs {$area->day_charge}, night Rs {$area->night_charge}");
+        ActivityLog::record('area.saved', "Delivery area {$area->name}: {$area->km} km");
 
         return response()->json(['data' => $area], $area->wasRecentlyCreated ? 201 : 200);
     }

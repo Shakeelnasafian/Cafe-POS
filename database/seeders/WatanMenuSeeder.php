@@ -50,9 +50,10 @@ class WatanMenuSeeder extends Seeder
             'business_phone' => '0345 4047738, 0304 5738363',
             'free_delivery_from' => 800,
         ]);
-        // Switched off until the owner fills in the night and long-distance charges.
-        DeliveryArea::firstOrCreate(['name' => 'Within 2 km of the cafe'], ['night_charge' => 100, 'is_active' => false]);
-        DeliveryArea::firstOrCreate(['name' => 'More than 2 km away'], ['is_active' => false]);
+        // Rs 50 per km comes from the settings. The owner can replace these with real place names.
+        foreach (['Up to 2 km from the cafe' => 2, '3 km' => 3, '4 km' => 4, '5 km' => 5] as $name => $km) {
+            DeliveryArea::firstOrCreate(['name' => $name], ['km' => $km]);
+        }
     }
 
     private function stockItems(): void

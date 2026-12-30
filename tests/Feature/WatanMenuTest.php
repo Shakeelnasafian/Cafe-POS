@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Deal;
+use App\Models\DeliveryArea;
 use App\Models\Extra;
 use App\Models\InventoryItem;
 use App\Models\OnlineOrder;
@@ -41,6 +42,7 @@ class WatanMenuTest extends TestCase
         $this->assertSame(19, Deal::count());
         $this->assertSame(3400.0, Deal::where('name', '5 Person Meal')->sole()->price);
         $this->assertEquals(800, Setting::read('free_delivery_from'));
+        $this->assertSame([100.0, 150.0, 200.0, 250.0], DeliveryArea::orderBy('km')->get()->map->charge(0)->all());
         $this->assertSame('18:00', Setting::read('night_starts'));
         // Everything that can be sold has a recipe, each marked as a guess until the kitchen checks it.
         $this->assertSame([], ProductVariant::doesntHave('recipe')->with('product')->get()->map->label()->all());

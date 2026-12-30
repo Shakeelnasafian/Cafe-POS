@@ -71,7 +71,7 @@ const place = () => run(async () => {
             <Field v-model="form.customer_name" label="Name" maxlength="100" autocomplete="name" required />
             <Field v-model="form.customer_phone" label="Mobile number" type="tel" maxlength="20" autocomplete="tel" placeholder="0300 1234567" required hint="We call this number to confirm your order" />
             <template v-if="form.type === 'delivery'">
-                <Field v-model="form.delivery_area_id" label="Area" :options="areaOptions" required :hint="shop.night ? 'Night delivery charges apply now' : null" />
+                <Field v-model="form.delivery_area_id" label="Area" :options="areaOptions" required :hint="shop.night ? 'Free delivery is only in the daytime' : null" />
                 <Field v-model="form.address" label="Address and nearest landmark" maxlength="400" autocomplete="street-address" placeholder="House, street, near the mosque" required />
             </template>
             <Field v-model="form.note" label="Note (optional)" maxlength="255" placeholder="Less spicy" />

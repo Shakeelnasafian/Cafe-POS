@@ -47,20 +47,22 @@ const hours = Object.fromEntries(Array.from({ length: 13 }, (_, h) => [h, h === 
             <Field v-model="form.block_short_stock" type="checkbox" label="Stop a sale when stock on record is too low" :disabled="!auth.can('users.manage')" />
             <h2 class="border-t border-line pt-4">Online orders</h2>
             <p class="text-soft">Turn online orders on or off from the Orders page.</p>
-            <div class="grid grid-cols-2 gap-4"><Field v-model="form.online_opens" label="Open from" type="time" required /><Field v-model="form.online_closes" label="Until" type="time" required /><Field v-model="form.night_starts" label="Night charges start" type="time" required /><Field v-model="form.night_ends" label="Night charges end" type="time" required /></div>
-            <Field v-model="form.free_delivery_from" label="Free delivery needs an order of (Rs)" type="number" min="0" required hint="Where the day charge is 0, a smaller daytime order pays the night charge instead." />
+            <div class="grid grid-cols-2 gap-4"><Field v-model="form.online_opens" label="Open from" type="time" required /><Field v-model="form.online_closes" label="Until" type="time" required /></div>
+            <h2 class="border-t border-line pt-4">Delivery charges</h2>
+            <div class="grid grid-cols-2 gap-4"><Field v-model="form.delivery_per_km" label="Charge per km (Rs)" type="number" min="0" required /><Field v-model="form.free_delivery_km" label="Free within (km)" type="number" min="0" required /><Field v-model="form.night_starts" label="Free delivery stops at" type="time" required /><Field v-model="form.night_ends" label="And starts again at" type="time" required /></div>
+            <Field v-model="form.free_delivery_from" label="Free delivery needs an order of (Rs)" type="number" min="0" required hint="Smaller orders are still taken, and pay the charge per km." />
             <button class="btn btn-main" :disabled="busy">Save settings</button>
         </form>
         <section v-if="page.data && auth.can('areas.manage')" class="panel mt-5 p-5">
-            <div class="mb-2 flex items-center justify-between gap-3"><h2>Delivery areas</h2><button class="btn btn-small" @click="area = { name: '', day_charge: 0, night_charge: null, is_active: true }">Add area</button></div>
-            <p class="mb-3 text-soft">Customers choose one of these. The night charge applies during the night hours above.</p>
+            <div class="mb-2 flex items-center justify-between gap-3"><h2>Delivery areas</h2><button class="btn btn-small" @click="area = { name: '', km: null, is_active: true }">Add area</button></div>
+            <p class="mb-3 text-soft">Customers choose one of these. The charge is worked out from the distance.</p>
             <p v-if="!areas.data?.data.length" class="py-4 text-soft">No areas yet, so customers can only order for pickup.</p>
-            <ul class="divide-y divide-line"><li v-for="a in areas.data?.data" :key="a.id" class="flex items-center justify-between gap-3 py-2"><span><strong>{{ a.name }}</strong><span v-if="!a.is_active" class="tag ml-2 bg-mango-soft">Off</span><span class="block text-sm text-soft">Day {{ a.day_charge ? rs(a.day_charge) : 'free' }}, night {{ a.night_charge ? rs(a.night_charge) : 'free' }}</span></span><button class="btn btn-small" @click="area = { ...a }">Edit</button></li></ul>
+            <ul class="divide-y divide-line"><li v-for="a in areas.data?.data" :key="a.id" class="flex items-center justify-between gap-3 py-2"><span><strong>{{ a.name }}</strong><span v-if="!a.is_active" class="tag ml-2 bg-mango-soft">Off</span><span class="block text-sm text-soft">{{ a.km }} km, {{ rs(Math.round(a.km * form.delivery_per_km)) }}{{ a.km <= form.free_delivery_km ? ' or free' : '' }}</span></span><button class="btn btn-small" @click="area = { ...a }">Edit</button></li></ul>
         </section>
         <Modal v-if="area" :title="area.id ? area.name : 'Add area'" @close="area = null">
             <form id="area" class="space-y-4" @submit.prevent="saveArea">
                 <Field v-model="area.name" label="Name customers will recognise" maxlength="100" required />
-                <div class="grid grid-cols-2 gap-4"><Field v-model="area.day_charge" label="Day charge (Rs)" type="number" min="0" required hint="0 is free" /><Field v-model="area.night_charge" label="Night charge (Rs)" type="number" min="0" required /></div>
+                <Field v-model="area.km" label="Distance from the cafe (km)" type="number" min="0.1" required />
                 <Field v-model="area.is_active" type="checkbox" label="Deliver here now" />
             </form>
             <template #footer><button v-if="area.id" class="btn mr-auto text-chilli" :disabled="busy" @click="removeArea">Delete</button><button form="area" class="btn btn-main" :disabled="busy">Save area</button></template>

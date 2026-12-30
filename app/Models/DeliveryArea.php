@@ -8,14 +8,15 @@ class DeliveryArea extends Model
 {
     protected $guarded = [];
 
-    protected $casts = ['day_charge' => 'float', 'night_charge' => 'float', 'is_active' => 'boolean'];
+    protected $casts = ['km' => 'float', 'is_active' => 'boolean'];
 
-    /** Free daytime delivery is for orders large enough; smaller ones pay the usual (night) charge. */
+    /** So much per km. Free only when it is near, in the day, and the order is large enough. */
     public function charge(float $food): float
     {
-        $free = $this->day_charge == 0 && $food >= (float) Setting::read('free_delivery_from');
-        $night = Setting::isBetween('night_starts', 'night_ends');
+        $free = $this->km <= (float) Setting::read('free_delivery_km')
+            && $food >= (float) Setting::read('free_delivery_from')
+            && ! Setting::isBetween('night_starts', 'night_ends');
 
-        return $night || ($this->day_charge == 0 && ! $free) ? $this->night_charge : $this->day_charge;
+        return $free ? 0.0 : round($this->km * (float) Setting::read('delivery_per_km'));
     }
 }
