@@ -68,7 +68,7 @@ const columns = [
         <DataTable :columns="columns" :rows="list.data?.data" :loading="list.loading" :error="list.error" clickable empty="No sales match." @open="open" @retry="list.reload">
             <template #invoice_no="{ row }">{{ row.invoice_no }}<span v-if="row.offline_ref" class="ml-1 text-sm font-normal text-soft">({{ row.offline_ref }})</span></template>
             <template #payment_method="{ row }">{{ PAYMENTS[row.payment_method] }}</template>
-            <template #status="{ row }"><span class="tag" :class="{ cancelled: 'bg-chilli-soft text-chilli', pending: 'bg-mango-soft', completed: 'bg-leaf-soft text-leaf' }[row.status]">{{ { cancelled: 'Cancelled', pending: 'Not paid yet', completed: 'Completed' }[row.status] }}</span><span v-if="row.review_note" class="tag ml-1 bg-mango-soft">Check</span></template>
+            <template #status="{ row }"><span class="tag" :class="{ cancelled: 'bg-chilli-soft text-chilli', pending: 'bg-mango-soft', completed: 'bg-good-soft text-good' }[row.status]">{{ { cancelled: 'Cancelled', pending: 'Not paid yet', completed: 'Completed' }[row.status] }}</span><span v-if="row.review_note" class="tag ml-1 bg-mango-soft">Check</span></template>
         </DataTable>
         <Pager v-model="page" :data="list.data" />
 

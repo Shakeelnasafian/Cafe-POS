@@ -11,7 +11,7 @@ export async function keepAppOffline() {
 
         const [page, manifest] = await Promise.all([fetch('/staff', { cache: 'no-cache' }), fetch('/build/manifest.json', { cache: 'no-cache' })]);
         if (!page.ok || !manifest.ok) return;
-        const files = new Set(['/build/manifest.json', '/manifest.webmanifest', '/icon-192.png']);
+        const files = new Set(['/build/manifest.json', '/manifest.webmanifest', '/icon-192.png', '/logo.svg', '/logo-bill.png']);
         for (const entry of Object.values(await manifest.json())) {
             [entry.file, ...(entry.css ?? []), ...(entry.assets ?? [])].forEach((f) => files.add(`/build/${f}`));
         }

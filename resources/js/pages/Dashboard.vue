@@ -35,7 +35,7 @@ const figures = [
                     <div class="mb-3 flex flex-wrap items-baseline justify-between gap-x-4"><h2>Sales, last 14 days</h2><p aria-live="polite">{{ date(shown.date) }}: <strong>{{ rs(shown.sales) }}</strong></p></div>
                     <div class="flex min-h-44 flex-1 items-end border-b border-soft" @mouseleave="day = null">
                         <button v-for="t in d.trend" :key="t.date" class="group flex h-full min-h-44 flex-1 items-end justify-center px-px" :aria-label="`${date(t.date)}: ${rs(t.sales)}`" @mouseenter="day = t" @focus="day = t" @click="day = t">
-                            <span class="w-full max-w-7 rounded-t" :class="shown === t ? 'bg-leaf-deep' : 'bg-leaf/70'" :style="{ height: `${(t.sales / max) * 100}%`, minHeight: t.sales ? '2px' : 0 }" />
+                            <span class="w-full max-w-7 rounded-t" :class="shown === t ? 'bg-mango' : 'bg-leaf'" :style="{ height: `${(t.sales / max) * 100}%`, minHeight: t.sales ? '2px' : 0 }" />
                         </button>
                     </div>
                     <div class="mt-1 flex text-xs text-soft"><span v-for="t in d.trend" :key="t.date" class="flex-1 text-center">{{ Number(t.date.slice(8)) }}</span></div>

@@ -65,7 +65,7 @@ const remove = () => run(async () => {
                 <section v-for="i in list.data?.data" :key="i.id" class="panel p-5" :class="{ '!border-chilli': i.is_low }">
                     <div class="flex items-start justify-between gap-2"><h2>{{ i.name }}</h2><span v-if="i.is_low" class="tag bg-chilli-soft text-chilli">Low</span></div>
                     <p class="my-2 text-3xl font-bold tracking-tight">{{ i.stock_label }}</p>
-                    <dl class="space-y-1 text-sm"><div class="flex justify-between"><dt class="text-soft">Average price per KG</dt><dd><span v-if="i.cost_is_estimate" class="tag mr-1 bg-mango-soft">Estimate</span>{{ rs(i.average_cost) }}</dd></div><div class="flex justify-between"><dt class="text-soft">Worth</dt><dd>{{ rs(i.value) }}</dd></div><div class="flex justify-between"><dt class="text-soft">Low at</dt><dd>{{ i.low_label }}</dd></div></dl>
+                    <dl class="space-y-1 text-sm"><div class="flex justify-between"><dt class="text-soft">{{ i.cost_is_estimate ? 'Estimated price' : 'Average price' }} per KG</dt><dd class="whitespace-nowrap">{{ rs(i.average_cost) }}</dd></div><div class="flex justify-between"><dt class="text-soft">Worth</dt><dd>{{ rs(i.value) }}</dd></div><div class="flex justify-between"><dt class="text-soft">Low at</dt><dd>{{ i.low_label }}</dd></div></dl>
                     <div class="mt-4 grid grid-cols-2 gap-2"><button class="btn btn-small" @click="startAdjust(i)">Update</button><button class="btn btn-small" @click="open(i)">History</button></div>
                 </section>
             </div>

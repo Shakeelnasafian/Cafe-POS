@@ -67,9 +67,9 @@ function placed(order) {
     <div class="min-h-dvh pb-24">
         <header class="bg-mango">
             <div class="mx-auto flex max-w-5xl flex-wrap items-center gap-x-8 gap-y-1 px-4 py-3">
-                <a href="/" class="shrink-0" @click.prevent="go('/')"><img src="/logo.png" width="445" height="202" class="h-24 w-auto sm:h-32" :alt="shop?.name ?? 'Watan Cafe'" /></a>
+                <a href="/" class="shrink-0" @click.prevent="go('/')"><img src="/logo.svg" width="500" height="336" class="h-32 w-auto sm:h-44" :alt="shop?.name ?? 'Watan Cafe'" /></a>
                 <div v-if="shop" class="min-w-0 flex-1 basis-56">
-                    <h1 class="text-xl sm:text-2xl">{{ token ? 'Your order' : 'Order for delivery or pickup' }}</h1>
+                    <h1 class="text-2xl sm:text-4xl">{{ token ? 'Your order' : 'Order for delivery or pickup' }}</h1>
                     <p>{{ shop.address }}</p>
                     <p class="font-semibold"><template v-for="(p, i) in phones" :key="p">{{ i ? ', ' : '' }}<a class="underline" :href="`tel:${p.replace(/\s/g, '')}`">{{ p }}</a></template></p>
                 </div>
@@ -93,7 +93,7 @@ function placed(order) {
                             <button v-for="d in s.deals" :key="d.id" class="flex flex-col overflow-hidden rounded-2xl bg-leaf-deep text-left text-white" @click="choosing = d">
                                 <img v-if="d.image" :src="d.image" alt="" loading="lazy" class="aspect-[2/1] w-full object-cover" />
                                 <span class="flex flex-1 flex-col gap-3 p-4">
-                                    <span class="flex items-center justify-between gap-2"><span class="text-lg font-bold text-mango">{{ d.name }}</span><span class="price-tag bg-leaf px-5 py-1 font-bold whitespace-nowrap">{{ rs(d.price) }}</span></span>
+                                    <span class="flex items-center justify-between gap-2"><span class="sign text-2xl leading-none font-bold text-mango">{{ d.name }}</span><span class="price-tag bg-leaf px-5 py-1 font-bold whitespace-nowrap">{{ rs(d.price) }}</span></span>
                                     <span><span v-for="c in d.contents" :key="c.name" class="block">{{ c.quantity }} {{ c.name }}</span></span>
                                 </span>
                             </button>

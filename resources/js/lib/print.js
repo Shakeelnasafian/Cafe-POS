@@ -15,5 +15,7 @@ export async function printBill(sale, paper) {
     }
     style.textContent = `@page { size: ${PAGES[paper] ?? PAGES['80mm']}; margin: ${paper.endsWith('mm') ? '2mm' : '10mm'}; }`;
     await nextTick();
+    // Wait for the logo, but print without it rather than not at all.
+    await Promise.all([...document.querySelectorAll('#print-area img')].map((i) => i.decode().catch(() => {})));
     window.print();
 }

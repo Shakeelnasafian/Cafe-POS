@@ -21,5 +21,5 @@ self.addEventListener('fetch', (event) => {
     if (event.request.mode === 'navigate') {
         // Customers' pages always come from the server.
         if (/^\/staff(\/|$)/.test(url.pathname)) event.respondWith(page(event.request));
-    } else if (/^\/(build|storage\/menu)\/|^\/(icon-|manifest)/.test(url.pathname) && url.pathname !== '/build/manifest.json') event.respondWith(fromCacheFirst(event.request));
+    } else if (/^\/(build|storage\/menu)\/|^\/(icon-|logo|manifest)/.test(url.pathname) && url.pathname !== '/build/manifest.json') event.respondWith(fromCacheFirst(event.request));
 });

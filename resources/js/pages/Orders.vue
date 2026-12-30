@@ -49,7 +49,7 @@ const whatsapp = (phone) => `https://wa.me/92${phone.slice(1)}`;
 <template>
     <div class="p-4 lg:p-6">
         <PageHead title="Online orders">
-            <span v-if="orders.enabled !== null" class="tag !text-sm" :class="orders.enabled ? 'bg-leaf-soft text-leaf' : 'bg-chilli-soft text-chilli'">{{ orders.enabled ? 'Taking orders' : 'Not taking orders' }}</span>
+            <span v-if="orders.enabled !== null" class="tag !text-sm" :class="orders.enabled ? 'bg-good-soft text-good' : 'bg-chilli-soft text-chilli'">{{ orders.enabled ? 'Taking orders' : 'Not taking orders' }}</span>
             <button v-if="auth.can('orders.manage') && orders.enabled !== null" class="btn" :disabled="busy" @click="taking(!orders.enabled)">{{ orders.enabled ? 'Pause online orders' : 'Start taking orders' }}</button>
         </PageHead>
         <div class="mb-4 flex gap-2"><button class="choice" :aria-pressed="!past" @click="past = false">Current</button><button class="choice" :aria-pressed="past" @click="past = true">Finished</button></div>
@@ -61,7 +61,7 @@ const whatsapp = (phone) => `https://wa.me/92${phone.slice(1)}`;
             <article v-for="o in list.data.data" :key="o.id" class="panel p-4" :class="{ '!border-2 !border-chilli': o.status === 'new' }">
                 <header class="flex items-start justify-between gap-3">
                     <div><h2>{{ o.number }} <span class="font-normal text-soft">{{ o.type === 'delivery' ? 'Delivery' : 'Pickup' }}</span></h2><p class="text-sm text-soft">{{ dateTime(o.created_at) }}<template v-if="o.invoice_no">, bill {{ o.invoice_no }}</template></p></div>
-                    <span class="tag" :class="{ new: 'bg-chilli text-white', completed: 'bg-leaf-soft text-leaf', rejected: 'bg-line', cancelled: 'bg-line' }[o.status] ?? 'bg-mango-soft'">{{ STATES[o.status] }}</span>
+                    <span class="tag" :class="{ new: 'bg-chilli text-white', completed: 'bg-good-soft text-good', rejected: 'bg-line', cancelled: 'bg-line' }[o.status] ?? 'bg-mango-soft'">{{ STATES[o.status] }}</span>
                 </header>
                 <div class="mt-3">
                     <p class="font-semibold">{{ o.customer_name }}</p>

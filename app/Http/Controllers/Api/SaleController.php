@@ -60,7 +60,7 @@ class SaleController extends Controller
         $sale->load('items', 'cashier:id,name');
         $roll = in_array($paper, ['58mm', '80mm'], true);
         $lines = $sale->items->sum(fn ($i) => 1 + count($i->extras ?? []) + count($i->contents ?? []) + intdiv(strlen($i->name), 18));
-        $size = $roll ? [0, 0, $paper === '58mm' ? 164.4 : 226.8, 300 + $lines * 15] : $paper;
+        $size = $roll ? [0, 0, $paper === '58mm' ? 164.4 : 226.8, 370 + $lines * 15] : $paper;
 
         return Pdf::loadView('pdf.bill', ['sale' => $sale, 'shop' => Setting::values(), 'roll' => $roll, 'narrow' => $paper === '58mm'])
             ->setPaper($size)->download("{$sale->invoice_no}.pdf");

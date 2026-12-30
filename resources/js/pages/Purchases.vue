@@ -40,7 +40,7 @@ const act = (action, done) => run(async () => {
     open.value = (await api.post(`/purchases/${open.value.id}/${action}`)).data;
     list.reload();
 }, done);
-const colour = { ordered: 'bg-mango-soft', received: 'bg-leaf-soft text-leaf', cancelled: 'bg-line' };
+const colour = { ordered: 'bg-mango-soft', received: 'bg-good-soft text-good', cancelled: 'bg-line' };
 </script>
 <template>
     <div class="p-4 lg:p-6">

@@ -46,7 +46,7 @@ class WatanMenuSeeder extends Seeder
     {
         Setting::write([
             'business_name' => 'Watan Cafe',
-            'business_address' => 'Shakoor Road, near Jamia Tadrees Ul Quran, Mandani',
+            'business_address' => 'Shakoor Road, near Jamia Tadrees Ul Quran, Mandani, Charsadda, KPK',
             'business_phone' => '0345 4047738, 0304 5738363',
             'free_delivery_from' => 800,
             'online_opens' => '12:00',

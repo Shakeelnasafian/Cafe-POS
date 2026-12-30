@@ -57,7 +57,7 @@ const remove = () => run(async () => {
         <PageHead title="Deals"><button class="btn btn-main" :disabled="!list.data" @click="edit()">Add deal</button></PageHead>
         <DataTable :rows="list.data?.deals" :loading="list.loading" :error="list.error" clickable empty="No deals yet. A deal sells several products together at one price." :columns="[{ key: 'name', label: 'Deal' }, { key: 'items', label: 'Contains' }, { key: 'price', label: 'Price', type: 'money' }, { key: 'cost', label: 'Cost', type: 'money' }, { key: 'profit', label: 'Profit', type: 'money' }, { key: 'state', label: 'Status' }]" @open="edit" @retry="list.reload">
             <template #items="{ row }">{{ row.items.map((i) => `${i.quantity} ${i.name}`).join(', ') }}</template>
-            <template #state="{ row }"><span class="tag" :class="row.is_available ? 'bg-leaf-soft text-leaf' : 'bg-line'">{{ row.is_available ? 'On sale' : 'Off' }}</span></template>
+            <template #state="{ row }"><span class="tag" :class="row.is_available ? 'bg-good-soft text-good' : 'bg-line'">{{ row.is_available ? 'On sale' : 'Off' }}</span></template>
         </DataTable>
         <Modal v-if="form" wide :title="form.id ? form.name : 'Add deal'" @close="form = null">
             <form id="deal" class="space-y-5" @submit.prevent="save">

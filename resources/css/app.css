@@ -1,28 +1,33 @@
 @import 'tailwindcss';
 @import '@fontsource-variable/figtree';
+@import '@fontsource-variable/baloo-bhaijaan-2';
 @source '../js/**/*.vue';
 
 @theme {
     --font-sans: 'Figtree Variable', system-ui, sans-serif;
-    --color-leaf: #14613f;
-    --color-leaf-deep: #0e3b2a;
-    --color-leaf-soft: #dfeee4;
-    --color-mango: #ffc233;
-    --color-mango-soft: #fff1cf;
-    --color-chilli: #b92c1a;
+    --font-sign: 'Baloo Bhaijaan 2 Variable', 'Figtree Variable', sans-serif;
+    /* From the sign board: charcoal, yellow, red. Red stays for warnings on staff pages. */
+    --color-leaf: #3a3435;
+    --color-leaf-deep: #2b2728;
+    --color-leaf-soft: #fff0bd;
+    --color-mango: #ffcc28;
+    --color-mango-soft: #fff0bd;
+    --color-good: #14613f;
+    --color-good-soft: #dfeee4;
+    --color-chilli: #c0271f;
     --color-chilli-soft: #fbe4df;
-    --color-paper: #f3f6f1;
-    --color-line: #d5ddd3;
-    --color-ink: #17251d;
-    --color-soft: #55645b;
+    --color-paper: #f4f3f3;
+    --color-line: #dcd8d8;
+    --color-ink: #2b2728;
+    --color-soft: #645d5e;
 }
 
 @layer base {
     html { background: var(--color-paper); color: var(--color-ink); -webkit-tap-highlight-color: transparent; }
     body { font-variant-numeric: tabular-nums; }
     button, [role='button'], select { cursor: pointer; }
-    :focus-visible { outline: 3px solid var(--color-mango); outline-offset: 2px; }
-    h1 { @apply text-2xl font-bold tracking-tight; }
+    :focus-visible { outline: 3px solid #d99a00; outline-offset: 2px; }
+    h1 { @apply font-sign text-3xl leading-tight font-bold; }
     h2 { @apply text-lg font-bold; }
 }
 
@@ -36,7 +41,7 @@
     .btn-small { @apply min-h-9 px-3 text-sm; }
     .input { @apply min-h-11 w-full rounded-lg border border-line bg-white px-3 text-ink; }
     textarea.input { @apply py-2; }
-    .input::placeholder { color: #7b887f; }
+    .input::placeholder { color: #7d7677; }
     .label { @apply mb-1 block text-sm font-semibold; }
     .panel { @apply rounded-xl border border-line bg-white; }
     .tag { @apply inline-block rounded px-2 py-0.5 text-xs font-semibold whitespace-nowrap; }

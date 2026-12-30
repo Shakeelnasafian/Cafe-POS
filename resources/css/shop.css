@@ -13,6 +13,7 @@
     --color-soft: #645d5a;
 }
 
+h2, .sign { font-family: var(--font-sign); }
 html { scroll-behavior: smooth; }
 
 /* The slanted red tab that heads every section of the printed menu. */

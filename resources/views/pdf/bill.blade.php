@@ -6,19 +6,18 @@
 <style>
     @page { margin: {{ $roll ? '8pt 6pt' : '28pt' }}; }
     body { font-family: DejaVu Sans, sans-serif; font-size: {{ $narrow ? 7.5 : ($roll ? 8.5 : 9.5) }}pt; color: #000; margin: 0; }
-    h1 { font-size: 1.5em; margin: 0 0 2pt; }
     .center { text-align: center; }
     .muted { font-size: .9em; }
     table { width: 100%; border-collapse: collapse; }
     td, th { padding: 2pt 0; vertical-align: top; text-align: left; }
-    .num { text-align: right; white-space: nowrap; }
+    .num { text-align: right; white-space: nowrap; padding-left: 8pt; }
     .rule { border-top: 1px dashed #000; margin: 5pt 0; }
     .total td { font-size: 1.3em; font-weight: bold; }
 </style>
 </head>
 <body>
 <div class="center">
-    <h1>{{ $shop['business_name'] }}</h1>
+    <img src="{{ public_path('logo-bill.png') }}" style="width: {{ $narrow ? 75 : 100 }}pt" alt="{{ $shop['business_name'] }}">
     @if ($shop['business_address'])<div>{{ $shop['business_address'] }}</div>@endif
     @if ($shop['business_phone'])<div>{{ $shop['business_phone'] }}</div>@endif
 </div>

@@ -79,7 +79,7 @@ function finished(outcome) {
                         <span v-else class="h-2 w-full" :class="t.type === 'deal' ? 'bg-mango' : 'bg-leaf'" />
                         <span class="flex flex-1 flex-col justify-between gap-2 p-3">
                             <span><span class="block leading-tight font-bold">{{ t.name }}</span><span v-if="t.type === 'deal'" class="mt-1 block text-sm leading-tight text-soft">{{ t.contents.map((c) => `${c.quantity} ${c.name}`).join(', ') }}</span></span>
-                            <span class="font-semibold text-leaf">{{ t.variants?.length > 1 ? 'From ' : '' }}{{ rs(t.from) }}</span>
+                            <span class="font-semibold text-ink">{{ t.variants?.length > 1 ? 'From ' : '' }}{{ rs(t.from) }}</span>
                         </span>
                     </button>
                 </div>

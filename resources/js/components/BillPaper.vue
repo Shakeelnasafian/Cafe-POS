@@ -10,7 +10,7 @@ const size = computed(() => ({ '58mm': '11px', '80mm': '13px' })[props.paper] ??
 <template>
     <article class="mx-auto max-w-[120mm] leading-snug" :style="{ fontSize: size }">
         <header class="text-center">
-            <p class="text-[1.4em] font-bold">{{ shop.business_name }}</p>
+            <img src="/logo-bill.png" width="500" height="336" class="mx-auto mb-1 w-[36mm]" :alt="shop.business_name" />
             <p v-if="shop.business_address">{{ shop.business_address }}</p>
             <p v-if="shop.business_phone">{{ shop.business_phone }}</p>
         </header>

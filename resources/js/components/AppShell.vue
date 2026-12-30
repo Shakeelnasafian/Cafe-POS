@@ -44,7 +44,7 @@ const logout = () => run(async () => {
 <template>
     <div class="flex h-dvh flex-col lg:flex-row">
         <nav class="hidden w-56 shrink-0 flex-col overflow-y-auto bg-leaf-deep px-3 py-4 text-white lg:flex" aria-label="Main">
-            <p class="shrink-0 truncate px-3 pb-4 text-lg font-bold">{{ catalog.settings.business_name || 'Watan Cafe' }}</p>
+            <img src="/logo.svg" width="500" height="336" class="mx-auto mb-4 w-40 shrink-0" :alt="catalog.settings.business_name || 'Watan Cafe'" />
             <template v-for="[group, items] in groups" :key="group">
                 <p v-if="group" class="px-3 pt-4 pb-1 text-sm text-white/65">{{ group }}</p>
                 <RouterLink v-for="p in items" :key="p.path" :to="p.path" class="flex min-h-10 shrink-0 items-center gap-3 rounded-lg px-3 font-medium text-white/90 hover:bg-white/10" active-class="!bg-mango !text-ink">
