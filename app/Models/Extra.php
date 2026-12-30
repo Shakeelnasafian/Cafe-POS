@@ -13,7 +13,7 @@ class Extra extends Model
 
     protected $guarded = [];
 
-    protected $casts = ['price' => 'float', 'is_available' => 'boolean'];
+    protected $casts = ['price' => 'float', 'is_available' => 'boolean', 'recipe_is_estimate' => 'boolean'];
 
     public function recipe(): MorphMany
     {

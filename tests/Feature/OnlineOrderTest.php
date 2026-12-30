@@ -1,0 +1,180 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\DeliveryArea;
+use App\Models\InventoryItem;
+use App\Models\OnlineOrder;
+use App\Models\ProductVariant;
+use App\Models\Sale;
+use App\Models\Setting;
+use App\Services\ReportService;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Str;
+use Tests\TestCase;
+
+class OnlineOrderTest extends TestCase
+{
+    private InventoryItem $bottle;
+
+    private ProductVariant $drink;
+
+    private DeliveryArea $near;
+
+    private DeliveryArea $far;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Carbon::setTestNow('2026-03-10 14:00');
+        Setting::write(['online_enabled' => true, 'online_opens' => '11:00', 'online_closes' => '02:00', 'night_starts' => '19:00', 'night_ends' => '06:00', 'online_min_order' => 200]);
+        $this->bottle = $this->item('Drink', 'bottle', 10, 60);
+        $this->drink = $this->variant('Drink', 100, [$this->bottle->id => 1]);
+        $this->near = DeliveryArea::create(['name' => 'Near', 'day_charge' => 0, 'night_charge' => 80]);
+        $this->far = DeliveryArea::create(['name' => 'Far', 'day_charge' => 120, 'night_charge' => 200]);
+    }
+
+    private function order(array $extra = []): array
+    {
+        return $extra + [
+            'uuid' => (string) Str::uuid(), 'type' => 'delivery', 'customer_name' => 'Ali', 'customer_phone' => '0300-1234567',
+            'address' => 'House 1, Street 2', 'delivery_area_id' => $this->near->id,
+            'items' => [['type' => 'product', 'id' => $this->drink->id, 'quantity' => 3]],
+        ];
+    }
+
+    private function place(array $extra = [])
+    {
+        return $this->postJson('/api/v1/shop/orders', $this->order($extra));
+    }
+
+    public function test_delivery_is_free_nearby_in_the_day_and_paid_far_away_or_at_night(): void
+    {
+        $this->place()->assertCreated()->assertJsonPath('data.delivery_charge', 0)->assertJsonPath('data.total', 300);
+        $this->place(['delivery_area_id' => $this->far->id])->assertJsonPath('data.delivery_charge', 120)->assertJsonPath('data.total', 420);
+        Carbon::setTestNow('2026-03-11 01:00');
+        $this->place(['customer_phone' => '03001234568'])->assertJsonPath('data.delivery_charge', 80);
+        $this->place(['customer_phone' => '03001234568', 'type' => 'pickup', 'address' => null, 'delivery_area_id' => null])->assertJsonPath('data.delivery_charge', 0);
+        $this->getJson('/api/v1/shop')->assertJsonPath('areas.0.charge', 200)->assertJsonPath('shop.open', true);
+    }
+
+    public function test_the_whole_journey_from_order_to_money(): void
+    {
+        $token = $this->place(['delivery_area_id' => $this->far->id])->json('data.token');
+        $id = OnlineOrder::sole()->id;
+        $this->assertSame(10.0, $this->bottle->fresh()->stock, 'an unconfirmed order never touches stock');
+
+        $this->actAs('cashier');
+        $this->getJson('/api/v1/orders/waiting')->assertJsonPath('waiting', 1);
+        $this->postJson("/api/v1/orders/$id/accept")->assertOk()->assertJsonPath('data.status', 'accepted');
+        $this->postJson("/api/v1/orders/$id/accept")->assertUnprocessable();
+        $this->assertSame(7.0, $this->bottle->fresh()->stock);
+
+        $sale = Sale::sole();
+        $this->assertSame(['pending', 'online', 420.0, 120.0], [$sale->status, $sale->source, $sale->total, $sale->delivery_charge]);
+        $day = '2026-03-10';
+        $this->assertSame(0.0, app(ReportService::class)->profit($day, $day)['sales'], 'cash on delivery is not income yet');
+
+        $this->postJson("/api/v1/orders/$id/advance")->assertJsonPath('data.status', 'on_the_way');
+        $this->getJson("/api/v1/shop/orders/$token")->assertJsonPath('data.status', 'on_the_way');
+        $this->postJson("/api/v1/orders/$id/advance")->assertJsonPath('data.status', 'completed');
+        $this->postJson("/api/v1/orders/$id/advance")->assertUnprocessable();
+
+        $profit = app(ReportService::class)->profit($day, $day);
+        $this->assertSame([300.0, 120.0, 420.0, 180.0, 240.0], [$profit['gross'], $profit['delivery'], $profit['sales'], $profit['cost'], $profit['profit']]);
+        $this->assertSame(7.0, $this->bottle->fresh()->stock);
+    }
+
+    public function test_refused_at_the_door_becomes_wastage(): void
+    {
+        $token = $this->place()->json('data.token');
+        $this->actAs('admin');
+        $this->postJson('/api/v1/orders/'.OnlineOrder::sole()->id.'/accept')->assertOk();
+        $this->postJson('/api/v1/sales/'.Sale::sole()->id.'/cancel', ['reason' => 'Refused', 'food_made' => true])->assertOk();
+        $this->getJson("/api/v1/shop/orders/$token")->assertJsonPath('data.status', 'cancelled');
+        $this->assertSame(7.0, $this->bottle->fresh()->stock);
+        $today = now()->toDateString();
+        $this->assertSame(180.0, app(ReportService::class)->profit($today, $today)['wastage']);
+        $this->postJson('/api/v1/orders/'.OnlineOrder::sole()->id.'/advance')->assertUnprocessable();
+    }
+
+    public function test_rejecting_leaves_no_sale(): void
+    {
+        $token = $this->place()->json('data.token');
+        $this->actAs('cashier');
+        $this->postJson('/api/v1/orders/'.OnlineOrder::sole()->id.'/reject', ['reason' => 'No answer on the phone'])->assertOk();
+        $this->getJson("/api/v1/shop/orders/$token")->assertJsonPath('data.status', 'rejected')->assertJsonPath('data.reject_reason', 'No answer on the phone');
+        $this->assertSame(0, Sale::count());
+    }
+
+    public function test_the_price_agreed_when_ordering_stands(): void
+    {
+        $this->place();
+        $this->drink->update(['price' => 150]);
+        $this->actAs('cashier');
+        $this->postJson('/api/v1/orders/'.OnlineOrder::sole()->id.'/accept')->assertOk();
+        $this->assertSame(300.0, Sale::sole()->total);
+    }
+
+    public function test_a_customer_cannot_choose_the_price_or_order_twice_by_accident(): void
+    {
+        $body = $this->order(['items' => [['type' => 'product', 'id' => $this->drink->id, 'quantity' => 3, 'unit_price' => 1]], 'delivery_charge' => 0, 'source' => 'pos']);
+        $first = $this->postJson('/api/v1/shop/orders', $body)->assertCreated()->assertJsonPath('data.total', 300)->json('data.token');
+        $this->postJson('/api/v1/shop/orders', $body)->assertOk()->assertJsonPath('data.token', $first);
+        $this->assertSame(1, OnlineOrder::count());
+        $this->place(['expected_total' => 1])->assertConflict();
+    }
+
+    public function test_orders_that_cannot_be_served_are_refused(): void
+    {
+        $this->place(['customer_phone' => '12345'])->assertUnprocessable()->assertJsonValidationErrors('customer_phone');
+        $this->place(['address' => ''])->assertJsonValidationErrors('address');
+        $this->place(['delivery_area_id' => null])->assertJsonValidationErrors('delivery_area_id');
+        $this->place(['items' => [['type' => 'product', 'id' => $this->drink->id, 'quantity' => 1]]])->assertJsonValidationErrors('items');
+        Setting::write(['online_enabled' => false]);
+        $this->place()->assertJsonValidationErrors('shop');
+        Setting::write(['online_enabled' => true]);
+        Carbon::setTestNow('2026-03-10 05:00');
+        $this->place()->assertJsonValidationErrors('shop');
+        $this->assertSame(0, OnlineOrder::count());
+    }
+
+    public function test_one_phone_number_cannot_flood_the_kitchen(): void
+    {
+        foreach (range(1, 3) as $_) {
+            $this->place()->assertCreated();
+        }
+        // The same number written differently.
+        $this->place(['customer_phone' => '+92 300 1234567'])->assertJsonValidationErrors('customer_phone');
+    }
+
+    public function test_public_pages_show_nothing_private(): void
+    {
+        $token = $this->place()->json('data.token');
+        $menu = $this->getJson('/api/v1/shop')->assertOk()->getContent();
+        foreach (['cost', 'purchase_price', 'block_short_stock', 'invoice_prefix'] as $word) {
+            $this->assertStringNotContainsString($word, $menu);
+        }
+        $tracking = $this->getJson("/api/v1/shop/orders/$token")->getContent();
+        $this->assertStringNotContainsString('03001234567', $tracking);
+        $this->assertStringNotContainsString('House 1', $tracking);
+        $this->getJson('/api/v1/shop/orders/'.OnlineOrder::sole()->id)->assertNotFound();
+        $this->getJson('/api/v1/orders')->assertUnauthorized();
+    }
+
+    public function test_who_can_handle_orders(): void
+    {
+        $this->place();
+        $id = OnlineOrder::sole()->id;
+        $this->actAs('manager');
+        $this->getJson('/api/v1/orders')->assertOk();
+        $this->postJson("/api/v1/orders/$id/accept")->assertForbidden();
+        $this->postJson('/api/v1/delivery-areas', ['name' => 'New', 'day_charge' => 0, 'night_charge' => 50])->assertCreated();
+        $this->actAs('inventory_manager');
+        $this->getJson('/api/v1/orders')->assertForbidden();
+        $this->actAs('cashier');
+        $this->putJson('/api/v1/orders/taking', ['enabled' => false])->assertOk();
+        $this->assertFalse(Setting::read('online_enabled'));
+        $this->postJson('/api/v1/delivery-areas', ['name' => 'X', 'day_charge' => 0, 'night_charge' => 0])->assertForbidden();
+    }
+}

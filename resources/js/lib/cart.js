@@ -14,8 +14,58 @@ export function totals(lines, discount = {}) {
     return { subtotal, discount: amount, total: round2(subtotal - amount) };
 }
 
-/** Lines with the same item and the same extras are one line with a higher quantity. */
-export const lineKey = (type, id, extras = []) => [type, id, ...extras.map((e) => `${e.id}x${e.quantity}`).sort()].join('|');
+/** Lines with the same item, extras and flavours are one line with a higher quantity. */
+export const lineKey = (l) => [l.type, l.id, ...l.extras.map((e) => `${e.id}x${e.quantity}`).sort(), ...(l.choices ?? []).map((c) => 'c' + [...c].sort((a, b) => a - b).join('+'))].join('|');
+
+export function addLine(lines, line, quantity = 1) {
+    const key = lineKey(line);
+    const same = lines.find((l) => l.key === key);
+    if (same) same.quantity += quantity;
+    else lines.push({ ...line, key, quantity });
+}
+
+export function changeLine(lines, line, by) {
+    line.quantity += by;
+    if (line.quantity < 1) lines.splice(lines.indexOf(line), 1);
+}
+
+/** Bring a cart in line with the menu now. Returns the names of items that can no longer be sold. */
+export function reprice(lines, menu) {
+    const gone = [];
+    for (const line of [...lines]) {
+        const source = line.type === 'deal' ? menu.deals.find((d) => d.id === line.id) : menu.products.flatMap((p) => p.variants.map((v) => ({ ...v, extras: p.extras }))).find((v) => v.id === line.id);
+        const choices = source?.choices ?? [];
+        const fits = source
+            && line.extras.every((e) => source.extras?.some((x) => x.id === e.id))
+            && choices.length === (line.choices?.length ?? 0)
+            && choices.every((c, i) => line.choices[i].length === c.quantity && line.choices[i].every((id) => c.options.some((o) => o.id === id)));
+        if (!fits) {
+            lines.splice(lines.indexOf(line), 1);
+            gone.push(line.name);
+            continue;
+        }
+        line.price = source.price;
+        line.extras = line.extras.map((e) => ({ ...e, price: source.extras.find((x) => x.id === e.id).price }));
+    }
+    return gone;
+}
+
+export function readCart(name) {
+    try {
+        return JSON.parse(localStorage.getItem(name)) ?? [];
+    } catch {
+        return [];
+    }
+}
+
+export const itemsPayload = (lines) => lines.map((l) => ({
+    type: l.type,
+    id: l.id,
+    quantity: l.quantity,
+    unit_price: unitPrice(l),
+    choices: l.choices ?? [],
+    extras: l.extras.map((e) => ({ id: e.id, quantity: e.quantity })),
+}));
 
 /** What the server needs to record the sale. */
 export function toPayload(lines, details, user) {
@@ -34,13 +84,7 @@ export function toPayload(lines, details, user) {
         payment_method: details.payment_method,
         payment_reference: details.payment_reference || null,
         amount_received: details.payment_method === 'cash' && details.amount_received ? details.amount_received : total,
-        items: lines.map((l) => ({
-            type: l.type,
-            id: l.id,
-            quantity: l.quantity,
-            unit_price: unitPrice(l),
-            extras: l.extras.map((e) => ({ id: e.id, quantity: e.quantity })),
-        })),
+        items: itemsPayload(lines),
     };
 }
 

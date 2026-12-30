@@ -18,7 +18,7 @@ class SaleController extends Controller
     {
         $filter = $request->validate([
             'from' => 'nullable|date', 'to' => 'nullable|date', 'search' => 'nullable|string|max:100',
-            'status' => 'nullable|in:completed,cancelled', 'review' => 'nullable|boolean',
+            'status' => 'nullable|in:completed,pending,cancelled', 'review' => 'nullable|boolean',
         ]);
         $page = Sale::with('cashier:id,name')->withCount('items')
             ->when($filter['from'] ?? null, fn ($q, $v) => $q->where('business_date', '>=', $v))

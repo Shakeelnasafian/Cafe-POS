@@ -13,7 +13,7 @@ class ExtraController extends Controller
     public function index(RecipeService $recipes)
     {
         return ['data' => Extra::with('recipe.inventoryItem')->orderBy('name')->get()->map(fn ($e) => [
-            ...$e->only('id', 'name', 'price', 'is_available'),
+            ...$e->only('id', 'name', 'price', 'is_available', 'for_size', 'recipe_is_estimate'),
             'cost' => round($recipes->cost($e), 2),
             'has_recipe' => $e->recipe->isNotEmpty(),
         ])];
@@ -45,6 +45,6 @@ class ExtraController extends Controller
 
     private function input(Request $request): array
     {
-        return $request->validate(['name' => 'required|string|max:100', 'price' => 'required|numeric|min:0|max:9999999', 'is_available' => 'boolean']);
+        return $request->validate(['name' => 'required|string|max:100', 'price' => 'required|numeric|min:0|max:9999999', 'is_available' => 'boolean', 'for_size' => 'nullable|string|max:60']);
     }
 }

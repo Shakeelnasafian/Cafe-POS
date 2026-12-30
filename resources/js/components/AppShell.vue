@@ -7,6 +7,7 @@ import { useAction } from '../lib/ui';
 import { pages } from '../router';
 import { useAuth } from '../stores/auth';
 import { useCatalog } from '../stores/catalog';
+import { useOrders } from '../stores/orders';
 import { useQueue } from '../stores/queue';
 import Field from './Field.vue';
 import Icon from './Icon.vue';
@@ -15,6 +16,7 @@ import Modal from './Modal.vue';
 const auth = useAuth();
 const queue = useQueue();
 const catalog = useCatalog();
+const orders = useOrders();
 const route = useRoute();
 const router = useRouter();
 const open = ref(false);
@@ -61,6 +63,7 @@ const logout = () => run(async () => {
                 <span v-if="queue.rejected.length">{{ queue.rejected.length }} saved {{ queue.rejected.length === 1 ? 'sale needs' : 'sales need' }} attention.</span>
                 <RouterLink v-if="unsent && auth.can('sales.view')" to="/sales" class="underline">See them</RouterLink>
             </div>
+            <RouterLink v-if="orders.waiting && route.path !== '/orders'" to="/orders" class="flex min-h-12 shrink-0 items-center justify-between gap-3 bg-chilli px-4 text-lg font-bold text-white"><span>{{ orders.waiting }} new online {{ orders.waiting === 1 ? 'order' : 'orders' }}</span><span class="underline">Open</span></RouterLink>
             <main class="min-h-0 flex-1 overflow-y-auto"><slot /></main>
         </div>
 

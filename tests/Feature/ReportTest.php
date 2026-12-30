@@ -39,7 +39,7 @@ class ReportTest extends TestCase
 
         $daily = $run('sales-daily');
         $this->assertCount(1, $daily['rows']);
-        $this->assertEquals(['period' => '2026-03-10', 'orders' => 2, 'gross' => 660, 'discount' => 20, 'net' => 640, 'cost' => 420, 'profit' => 220], $daily['rows'][0]);
+        $this->assertEquals(['period' => '2026-03-10', 'orders' => 2, 'gross' => 660, 'discount' => 20, 'delivery' => 0, 'net' => 640, 'cost' => 420, 'profit' => 220], $daily['rows'][0]);
         $this->assertEquals('2026-03', $run('sales-monthly')['rows'][0]['period']);
 
         $product = $run('products')['rows'][0];

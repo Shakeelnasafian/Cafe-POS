@@ -35,6 +35,7 @@ class RecipeController extends Controller
         DB::transaction(function () use ($model, $data) {
             $model->recipe()->delete();
             $model->recipe()->createMany(array_map(fn ($i) => ['inventory_item_id' => $i['inventory_item_id'], 'quantity' => $i['quantity']], $data['items']));
+            $model->update(['recipe_is_estimate' => false]);
             ActivityLog::record('recipe.updated', 'Changed recipe of '.($model instanceof Extra ? $model->name : $model->label()), $model);
         });
 
@@ -48,7 +49,8 @@ class RecipeController extends Controller
         return [
             'type' => $type,
             'id' => $model->id,
-            'name' => $type === 'extra' ? $model->name : $model->label(),
+            'name' => $type === 'extra' ? $model->name.($model->for_size ? " ({$model->for_size})" : '') : $model->label(),
+            'is_estimate' => $model->recipe_is_estimate,
             'price' => $model->price,
             'cost' => $cost,
             'profit' => round($model->price - $cost, 2),

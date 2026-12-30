@@ -1,0 +1,45 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Http\Requests\StoreOrderRequest;
+use App\Models\DeliveryArea;
+use App\Models\OnlineOrder;
+use App\Models\Setting;
+use App\Services\OnlineOrderService;
+
+/** The only endpoints open to the public. Return nothing here that a customer should not see. */
+class ShopController extends Controller
+{
+    public function show()
+    {
+        $s = Setting::values();
+
+        return CatalogController::menu() + [
+            'areas' => DeliveryArea::where('is_active', true)->orderBy('name')->get()->map(fn ($a) => ['id' => $a->id, 'name' => $a->name, 'charge' => $a->charge()]),
+            'shop' => [
+                'name' => $s['business_name'], 'phone' => $s['business_phone'], 'address' => $s['business_address'],
+                'open' => OnlineOrderService::isOpen(), 'enabled' => (bool) $s['online_enabled'], 'opens' => $s['online_opens'], 'closes' => $s['online_closes'],
+                'min_order' => (float) $s['online_min_order'], 'night' => Setting::isBetween('night_starts', 'night_ends'),
+            ],
+        ];
+    }
+
+    public function order(StoreOrderRequest $request, OnlineOrderService $orders)
+    {
+        $order = $orders->place($request->validated());
+
+        return response()->json($this->track($order), $order->wasRecentlyCreated ? 201 : 200);
+    }
+
+    /** Anyone with the link can open this, so it leaves out the phone number and address. */
+    public function track(OnlineOrder $order)
+    {
+        return ['data' => [
+            ...$order->only('token', 'status', 'type', 'area', 'subtotal', 'delivery_charge', 'total', 'reject_reason', 'created_at'),
+            'number' => $order->number(),
+            'items' => array_map(fn ($i) => array_intersect_key($i, array_flip(['name', 'quantity', 'line_total', 'extras', 'contents'])), $order->items),
+        ]];
+    }
+}

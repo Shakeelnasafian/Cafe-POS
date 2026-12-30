@@ -8,7 +8,7 @@ and Android. Every sale deducts its exact recipe ingredients once, and that driv
 
 Later, on the same backend: an Android/iOS staff app (straight after the web app), then customer ordering.
 
-**Not in this phase:** customer ordering, the packaged mobile app, multiple branches, tax.
+**Not in this phase:** the packaged mobile app, multiple branches, tax.
 **Failure looks like:** stock deducted twice, a lost offline sale, or a report that changes after the fact.
 
 ## Approaches considered
@@ -56,3 +56,22 @@ Enforced by the server.
 Android Bluetooth printers without a print service need a helper app such as RawBT.
 
 **Backup.** Daily and on demand; download and restore by Admin. A safety backup is taken before every restore.
+
+## Addition, 2026-12-30: online ordering
+The owner widened the scope: customers order from a public page. Cash on delivery first; Easypaisa, JazzCash and card later.
+
+- **Addresses.** Customers use `/`; staff use `/staff`.
+- **Delivery charge.** Free within 2 km in the day, paid beyond that, always paid at night. Held as a day and a night charge per
+  area, chosen by the customer from a list. No maps or GPS: a list works on every phone and cannot be placed out of range.
+- **Flow.** new -> accepted -> on the way (or ready, for pickup) -> completed. Also rejected, and cancelled after acceptance.
+- **Stock** is deducted on acceptance. The sale is `pending` until completed, and reports count completed sales only, so cash on
+  delivery is not income until it arrives. Refusal at the door is a normal cancelled sale (Admin/Manager), recorded as wastage.
+- **Prices** are always worked out by the server when ordering, then kept as agreed.
+- **Abuse.** Limits per connection, at most 3 unanswered orders per phone number, staff confirm before anything is cooked.
+- **Off by default** until areas, hours and charges are entered. Staff can pause it with one tap.
+
+### The printed menu
+- **Deal flavours.** A deal item can list options ("Large Pizza"); the buyer picks one per piece and that recipe leaves the stock.
+- **Toppings priced by size** are one extra per size (`for_size`).
+- **Price 0** means sold only inside deals. Drinks have no printed price, so they start this way.
+- **Recipes** from the seeder are typical amounts flagged `recipe_is_estimate` until someone saves them.

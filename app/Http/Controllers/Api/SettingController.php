@@ -25,6 +25,11 @@ class SettingController extends Controller
             'paper_size' => 'required|in:58mm,80mm,a6,a5,a4',
             'day_starts_at' => 'required|integer|between:0,12',
             'block_short_stock' => 'required|boolean',
+            'online_opens' => 'sometimes|required|date_format:H:i',
+            'online_closes' => 'sometimes|required|date_format:H:i',
+            'online_min_order' => 'sometimes|required|numeric|min:0|max:999999',
+            'night_starts' => 'sometimes|required|date_format:H:i',
+            'night_ends' => 'sometimes|required|date_format:H:i',
         ]);
         // Admin decides whether short stock stops a sale.
         if (! $request->user()->allows('users.manage')) {

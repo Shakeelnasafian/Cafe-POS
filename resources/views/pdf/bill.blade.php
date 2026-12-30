@@ -27,6 +27,7 @@
 <div>{{ $sale->sold_at->format('d M Y, g:i a') }}</div>
 <div>Cashier: {{ $sale->cashier->name }}</div>
 @if ($sale->customer_name || $sale->customer_phone)<div>Customer: {{ trim($sale->customer_name.' '.$sale->customer_phone) }}</div>@endif
+@if ($sale->customer_address)<div>{{ $sale->customer_address }}</div>@endif
 @if ($sale->status === 'cancelled')<div class="center"><strong>CANCELLED</strong></div>@endif
 <div class="rule"></div>
 <table>
@@ -44,12 +45,14 @@
 </table>
 <div class="rule"></div>
 <table>
-    @if ($sale->discount_amount > 0)
+    @if ($sale->discount_amount > 0 || $sale->delivery_charge > 0)
         <tr><td>Subtotal</td><td class="num">{{ $money($sale->subtotal) }}</td></tr>
-        <tr><td>Discount</td><td class="num">-{{ $money($sale->discount_amount) }}</td></tr>
+        @if ($sale->discount_amount > 0)<tr><td>Discount</td><td class="num">-{{ $money($sale->discount_amount) }}</td></tr>@endif
     @endif
+    @if ($sale->delivery_charge > 0)<tr><td>Delivery</td><td class="num">{{ $money($sale->delivery_charge) }}</td></tr>@endif
     <tr class="total"><td>Total</td><td class="num">Rs {{ $money($sale->total) }}</td></tr>
-    <tr><td>Paid ({{ ucfirst($sale->payment_method) }})</td><td class="num">{{ $money($sale->amount_received) }}</td></tr>
+    @if ($sale->status === 'pending')<tr><td>To collect in cash</td><td class="num">{{ $money($sale->total) }}</td></tr>
+    @else<tr><td>Paid ({{ ucfirst($sale->payment_method) }})</td><td class="num">{{ $money($sale->amount_received) }}</td></tr>@endif
     @if ($sale->change_due > 0)<tr><td>Change</td><td class="num">{{ $money($sale->change_due) }}</td></tr>@endif
 </table>
 <div class="rule"></div>

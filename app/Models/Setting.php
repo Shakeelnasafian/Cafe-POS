@@ -17,6 +17,13 @@ class Setting extends Model
         'paper_size' => '80mm',
         'day_starts_at' => 5,
         'block_short_stock' => false,
+        // Online ordering stays off until areas and hours are entered.
+        'online_enabled' => false,
+        'online_opens' => '11:00',
+        'online_closes' => '02:00',
+        'online_min_order' => 0,
+        'night_starts' => '19:00',
+        'night_ends' => '06:00',
     ];
 
     public $timestamps = false;
@@ -48,6 +55,14 @@ class Setting extends Model
             static::updateOrCreate(['key' => $key], ['value' => $value]);
         }
         Cache::forget('settings');
+    }
+
+    /** Is it now between two clock times? Works across midnight. Equal times mean all day. */
+    public static function isBetween(string $from, string $to): bool
+    {
+        [$now, $from, $to] = [now()->format('H:i'), static::read($from), static::read($to)];
+
+        return $from < $to ? $now >= $from && $now < $to : $now >= $from || $now < $to;
     }
 
     /** The trading day a moment belongs to: a 1 am sale counts towards the evening before. */

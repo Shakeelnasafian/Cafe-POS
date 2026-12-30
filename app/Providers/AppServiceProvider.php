@@ -29,6 +29,7 @@ class AppServiceProvider extends ServiceProvider
             'inventory_item' => Models\InventoryItem::class,
             'supplier' => Models\Supplier::class,
             'expense' => Models\Expense::class,
+            'online_order' => Models\OnlineOrder::class,
         ]);
 
         foreach (config('permissions.roles.admin') as $ability) {
@@ -38,6 +39,10 @@ class AppServiceProvider extends ServiceProvider
         Sanctum::authenticateAccessTokensUsing(
             fn ($token, bool $valid) => $valid && $token->tokenable instanceof Models\User && $token->tokenable->is_active
         );
+
+        // Mobile networks share addresses between customers, so this is generous; the phone number limit does the rest.
+        RateLimiter::for('orders', fn ($request) => Limit::perMinute(15)->by($request->ip()));
+        RateLimiter::for('shop', fn ($request) => Limit::perMinute(240)->by($request->ip()));
 
         RateLimiter::for('login', fn ($request) => [
             Limit::perMinute(5)->by(mb_strtolower((string) $request->input('username')).'|'.$request->ip()),

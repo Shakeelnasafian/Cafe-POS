@@ -8,6 +8,11 @@ use Illuminate\Support\Facades\Route;
 Route::prefix('v1')->group(function () {
     Route::post('login', [Api\AuthController::class, 'login'])->middleware('throttle:login');
 
+    // Public: the customer shop.
+    Route::get('shop', [Api\ShopController::class, 'show'])->middleware('throttle:shop');
+    Route::get('shop/orders/{order:token}', [Api\ShopController::class, 'track'])->middleware('throttle:shop');
+    Route::post('shop/orders', [Api\ShopController::class, 'order'])->middleware('throttle:orders');
+
     Route::middleware(['auth:sanctum', SaveOnce::class])->group(function () {
         Route::get('me', [Api\AuthController::class, 'me']);
         Route::post('logout', [Api\AuthController::class, 'logout']);
@@ -22,6 +27,23 @@ Route::prefix('v1')->group(function () {
         });
         Route::post('sales', [Api\SaleController::class, 'store'])->middleware('can:sales.create');
         Route::post('sales/{sale}/cancel', [Api\SaleController::class, 'cancel'])->middleware('can:sales.cancel');
+
+        Route::middleware('can:orders.view')->group(function () {
+            Route::get('orders', [Api\OrderController::class, 'index']);
+            Route::get('orders/waiting', [Api\OrderController::class, 'waiting']);
+        });
+        Route::middleware('can:orders.manage')->group(function () {
+            Route::put('orders/taking', [Api\OrderController::class, 'taking']);
+            Route::post('orders/{order}/accept', [Api\OrderController::class, 'accept']);
+            Route::post('orders/{order}/reject', [Api\OrderController::class, 'reject']);
+            Route::post('orders/{order}/advance', [Api\OrderController::class, 'advance']);
+        });
+        Route::middleware('can:areas.manage')->group(function () {
+            Route::get('delivery-areas', [Api\OrderController::class, 'areas']);
+            Route::post('delivery-areas', [Api\OrderController::class, 'saveArea']);
+            Route::put('delivery-areas/{area}', [Api\OrderController::class, 'saveArea']);
+            Route::delete('delivery-areas/{area}', [Api\OrderController::class, 'destroyArea']);
+        });
 
         Route::middleware('can:products.manage')->group(function () {
             Route::apiResource('categories', Api\CategoryController::class)->except('show');

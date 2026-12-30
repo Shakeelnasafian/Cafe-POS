@@ -59,14 +59,14 @@ class ReportService
 
     private function salesBy(string $title, string $label, string $period, string $from, string $to): array
     {
-        $rows = $this->sales($from, $to)->toBase()->selectRaw("$period as period, count(*) as orders, sum(subtotal) as gross, sum(discount_amount) as discount, sum(total) as net, sum(cost_total) as cost")
+        $rows = $this->sales($from, $to)->toBase()->selectRaw("$period as period, count(*) as orders, sum(subtotal) as gross, sum(discount_amount) as discount, sum(delivery_charge) as delivery, sum(total) as net, sum(cost_total) as cost")
             ->groupByRaw($period)->orderBy('period')->get()
             ->map(fn ($r) => [
-                'period' => (string) $r->period, 'orders' => (int) $r->orders, 'gross' => (float) $r->gross, 'discount' => (float) $r->discount,
+                'period' => (string) $r->period, 'orders' => (int) $r->orders, 'gross' => (float) $r->gross, 'discount' => (float) $r->discount, 'delivery' => (float) $r->delivery,
                 'net' => (float) $r->net, 'cost' => (float) $r->cost, 'profit' => round($r->net - $r->cost, 2),
             ])->all();
 
-        return $this->table($title, ['period' => $label, 'orders' => '#Orders', 'gross' => '$Before discount', 'discount' => '$Discounts', 'net' => '$Sales', 'cost' => '$Ingredient cost', 'profit' => '$Gross profit'], $rows);
+        return $this->table($title, ['period' => $label, 'orders' => '#Orders', 'gross' => '$Before discount', 'discount' => '$Discounts', 'delivery' => '$Delivery charges', 'net' => '$Sales', 'cost' => '$Ingredient cost', 'profit' => '$Gross profit'], $rows);
     }
 
     private function products(string $from, string $to): array
@@ -199,6 +199,7 @@ class ReportService
         $rows = [
             ['line' => 'Sales before discounts', 'amount' => $p['gross']],
             ['line' => 'Discounts', 'amount' => -$p['discount']],
+            ['line' => 'Delivery charges', 'amount' => $p['delivery']],
             ['line' => 'Sales', 'amount' => $p['sales'], 'strong' => true],
             ['line' => 'Ingredient cost of sales', 'amount' => -$p['cost']],
             ['line' => 'Gross profit', 'amount' => round($p['sales'] - $p['cost'], 2), 'strong' => true],
@@ -216,17 +217,17 @@ class ReportService
         return ['totals' => null] + $this->table('Profit and loss', ['line' => 'Item', 'amount' => '$Amount'], $rows, 'Buying stock is not a cost here until the stock is used, wasted or lost.');
     }
 
-    /** @return array{gross: float, discount: float, sales: float, orders: int, cost: float, wastage: float, stock_loss: float, expenses: float, profit: float} */
+    /** @return array{gross: float, discount: float, delivery: float, sales: float, orders: int, cost: float, wastage: float, stock_loss: float, expenses: float, profit: float} */
     public function profit(string $from, string $to): array
     {
-        $s = $this->sales($from, $to)->toBase()->selectRaw('count(*) as orders, sum(subtotal) as gross, sum(discount_amount) as discount, sum(total) as net, sum(cost_total) as cost')->first();
+        $s = $this->sales($from, $to)->toBase()->selectRaw('count(*) as orders, sum(subtotal) as gross, sum(discount_amount) as discount, sum(delivery_charge) as delivery, sum(total) as net, sum(cost_total) as cost')->first();
         $lost = fn (array $types) => round(-(float) StockMovement::whereIn('type', $types)->whereBetween('business_date', [$from, $to])->toBase()->selectRaw('sum(quantity * unit_cost) as v')->value('v'), 2) + 0.0;
         $wastage = $lost(['wastage']);
         $stockLoss = $lost(['stock_out', 'count']);
         $expenses = (float) Expense::whereBetween('spent_on', [$from, $to])->sum('amount');
 
         return [
-            'gross' => (float) $s->gross, 'discount' => (float) $s->discount, 'sales' => (float) $s->net, 'orders' => (int) $s->orders, 'cost' => (float) $s->cost,
+            'gross' => (float) $s->gross, 'discount' => (float) $s->discount, 'delivery' => (float) $s->delivery, 'sales' => (float) $s->net, 'orders' => (int) $s->orders, 'cost' => (float) $s->cost,
             'wastage' => $wastage, 'stock_loss' => $stockLoss, 'expenses' => $expenses,
             'profit' => round($s->net - $s->cost - $wastage - $stockLoss - $expenses, 2),
         ];

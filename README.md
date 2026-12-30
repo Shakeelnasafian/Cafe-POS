@@ -17,7 +17,9 @@ php artisan migrate:fresh --seeder=DemoSeeder              # sample cafe; erases
 npm run build && php artisan serve
 ```
 
-Demo logins: `admin`, `manager`, `cashier`, `store`, all with password `demo1234`.
+For Watan Cafe's real menu instead: `php artisan migrate:fresh --seeder=WatanMenuSeeder`, then `php artisan app:admin owner`.
+
+Customers order at `/`, staff sign in at `/staff`. Demo logins: `admin`, `manager`, `cashier`, `store`, all with password `demo1234`.
 
 ## How it is built
 
@@ -26,6 +28,8 @@ Demo logins: `admin`, `manager`, `cashier`, `store`, all with password `demo1234
 | `routes/api.php`, `config/permissions.php` | The API and what each role may do |
 | `app/Services/StockService.php` | The only code that changes stock; every change leaves a movement |
 | `app/Services/SaleService.php` | Selling and cancelling, one transaction, each sale uuid accepted once |
+| `app/Services/OnlineOrderService.php` | Customer orders; accepting one creates an unpaid sale, delivering it completes the sale |
+| `resources/js/shop` | The customers' page |
 | `app/Services/ReportService.php` | All reports; screen, PDF and Excel share one result |
 | `resources/js/stores/queue.js` | Sales saved on the device and sent later |
 | `resources/js/lib/offline.js`, `public/sw.js` | Keep the app itself on the device |
@@ -37,4 +41,5 @@ The mobile app will reuse `resources/js` with `VITE_API_URL` set to the server a
 ```bash
 php artisan test
 npm run build && node tests/browser/offline.cjs    # needs Playwright and a demo database
+node tests/browser/shop.cjs http://127.0.0.1:8000  # setup is described in the file
 ```

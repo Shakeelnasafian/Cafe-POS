@@ -14,15 +14,16 @@ class Deal extends Model
 
     protected $casts = ['price' => 'float', 'is_available' => 'boolean'];
 
-    /** On sale only while every product in it is. Relations: items.variant.product. */
+    /** On sale only while every item in it can be served. Relations: items.variant.product, items.options.product. */
     public function canSell(): bool
     {
         return ! $this->trashed() && $this->is_available
-            && $this->items->every(fn ($i) => $i->variant->product->is_available && ! $i->variant->product->trashed());
+            && $this->items->every(fn ($i) => $i->options->isEmpty() ? $i->variant->canSell(true) : $i->options->contains(fn ($v) => $v->canSell(true)));
     }
 
     public function items(): HasMany
     {
-        return $this->hasMany(DealItem::class);
+        // Choices are matched by position, so the order must never vary.
+        return $this->hasMany(DealItem::class)->orderBy('id');
     }
 }

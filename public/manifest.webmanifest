@@ -1,7 +1,9 @@
 {
     "name": "Watan Cafe",
     "short_name": "Watan Cafe",
-    "start_url": "/",
+    "id": "/staff",
+    "start_url": "/staff",
+    "scope": "/staff",
     "display": "standalone",
     "background_color": "#f3f6f1",
     "theme_color": "#0e3b2a",

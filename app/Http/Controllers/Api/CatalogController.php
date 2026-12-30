@@ -14,21 +14,31 @@ class CatalogController extends Controller
 {
     public function __invoke()
     {
-        $products = Product::with('variants', 'extras')->where('is_available', true)->orderBy('name')->get()
+        return self::menu() + ['settings' => Setting::values()];
+    }
+
+    /** What is on sale now. Shared with the public shop, so it holds prices only. */
+    public static function menu(): array
+    {
+        $products = Product::with('variants', 'extras')->where('is_available', true)->orderBy('id')->get()
+            ->each(fn ($p) => $p->setRelation('variants', $p->variants->where('price', '>', 0)->values()))
             ->filter(fn ($p) => $p->variants->isNotEmpty())->values();
 
         return [
             'categories' => Category::orderBy('sort')->orderBy('name')->get(['id', 'name']),
             'products' => $products->map(fn ($p) => [
-                'id' => $p->id, 'category_id' => $p->category_id, 'name' => $p->name, 'image' => self::image($p->image_path),
+                'id' => $p->id, 'category_id' => $p->category_id, 'name' => $p->name, 'description' => $p->description, 'image' => self::image($p->image_path),
                 'variants' => $p->variants->map->only('id', 'name', 'price'),
-                'extras' => $p->extras->where('is_available', true)->values()->map->only('id', 'name', 'price'),
+                'extras' => $p->extras->where('is_available', true)->values()->map->only('id', 'name', 'price', 'for_size'),
             ]),
-            'deals' => Deal::with('items.variant.product')->where('is_available', true)->orderBy('name')->get()->filter->canSell()->values()->map(fn ($d) => [
-                'id' => $d->id, 'name' => $d->name, 'price' => $d->price, 'image' => self::image($d->image_path),
-                'contents' => $d->items->map(fn ($i) => ['name' => $i->variant->label(), 'quantity' => $i->quantity]),
+            'deals' => Deal::with('items.variant.product', 'items.options.product')->where('is_available', true)->orderBy('id')->get()->filter->canSell()->values()->map(fn ($d) => [
+                'id' => $d->id, 'name' => $d->name, 'price' => $d->price, 'description' => $d->description, 'image' => self::image($d->image_path),
+                'contents' => $d->items->map(fn ($i) => ['name' => $i->options->isEmpty() ? $i->variant->dealLabel() : $i->label, 'quantity' => $i->quantity, 'choice' => $i->options->isNotEmpty()]),
+                'choices' => $d->items->filter(fn ($i) => $i->options->isNotEmpty())->values()->map(fn ($i) => [
+                    'label' => $i->label, 'quantity' => $i->quantity,
+                    'options' => $i->options->filter->canSell(true)->sortBy('product.name')->values()->map(fn ($v) => ['id' => $v->id, 'name' => $v->product->name, 'full_name' => $v->label()]),
+                ]),
             ]),
-            'settings' => Setting::values(),
         ];
     }
 

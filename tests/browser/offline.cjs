@@ -28,13 +28,13 @@ const api = async (token, p) => (await fetch(`${url}/api/v1/${p}`, { headers: { 
     try {
         const page = await (await browser.newContext({ viewport: { width: 1280, height: 800 } })).newPage();
         page.setDefaultTimeout(10000);
-        await page.goto(url);
+        await page.goto(`${url}/staff`);
         await page.getByLabel('Username').fill('cashier');
         await page.getByLabel('Password').fill('demo1234');
         await page.getByRole('button', { name: 'Sign in' }).click();
         const deal = page.getByRole('button', { name: /^Zinger Deal/ });
         await deal.waitFor();
-        await page.waitForFunction(async () => (await (await caches.open('app')).match('/')) && navigator.serviceWorker.controller);
+        await page.waitForFunction(async () => (await (await caches.open('app')).match('/staff')) && navigator.serviceWorker.controller);
 
         const token = await page.evaluate(() => localStorage.getItem('token'));
         const before = (await api(token, 'sales')).total;

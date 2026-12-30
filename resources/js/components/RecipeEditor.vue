@@ -34,6 +34,7 @@ const save = () => run(async () => {
         <p v-else-if="!page.data" class="text-soft">Loading</p>
         <p v-else-if="!page.data.list.length">Add your ingredients in Inventory first, then come back to build the recipe.</p>
         <form v-else id="recipe" @submit.prevent="save">
+            <p v-if="page.data.recipe.is_estimate" class="mb-3 rounded-lg bg-mango-soft p-3">These are typical amounts, not your kitchen's. Correct them, then save to confirm.</p>
             <p class="mb-3 text-soft">What one serving uses. This is deducted from stock each time it is sold.</p>
             <select v-if="!rows.length && page.data.others.length" class="input mb-3" aria-label="Copy a recipe" @change="copy"><option value="">Copy another recipe and change it</option><option v-for="(o, i) in page.data.others" :key="o.type + o.id" :value="i">{{ o.name }}</option></select>
             <div v-for="(r, i) in rows" :key="i" class="mb-2 grid grid-cols-[1fr_auto] gap-2 border-b border-line pb-2 sm:grid-cols-[1fr_12rem_6rem_auto] sm:items-center sm:border-0 sm:pb-0">

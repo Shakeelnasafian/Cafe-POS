@@ -18,7 +18,7 @@ class ProductController extends Controller
 
     public function index()
     {
-        return ['data' => Product::with('category', 'extras:id,name', 'variants.recipe.inventoryItem')->orderBy('name')->get()->map(fn ($p) => $this->present($p))];
+        return ['data' => Product::with('category', 'extras:id,name,for_size', 'variants.recipe.inventoryItem')->orderBy('name')->get()->map(fn ($p) => $this->present($p))];
     }
 
     public function store(Request $request)
@@ -89,7 +89,7 @@ class ProductController extends Controller
             ActivityLog::record($isNew ? 'product.created' : 'product.updated', ($isNew ? 'Added' : 'Updated')." product {$product->name}", $product);
         });
 
-        return $this->present($product->refresh()->load('category', 'extras:id,name', 'variants.recipe.inventoryItem'));
+        return $this->present($product->refresh()->load('category', 'extras:id,name,for_size', 'variants.recipe.inventoryItem'));
     }
 
     private function refuseIfInDeal(array $variantIds): void
@@ -109,7 +109,7 @@ class ProductController extends Controller
             'image' => CatalogController::image($product->image_path),
             'extras' => $product->extras->pluck('id'),
             'variants' => $product->variants->map(fn ($v) => [
-                ...$v->only('id', 'name', 'price', 'purchase_price'),
+                ...$v->only('id', 'name', 'price', 'purchase_price', 'recipe_is_estimate'),
                 'cost' => $cost = round($this->recipes->cost($v), 2),
                 'profit' => round($v->price - $cost, 2),
                 'has_recipe' => $v->recipe->isNotEmpty(),

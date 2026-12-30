@@ -12,7 +12,7 @@ import { useAction, useLoad } from '../lib/ui';
 
 const list = useLoad(async () => {
     const [deals, products] = await Promise.all([api.get('/deals'), api.get('/products')]);
-    const variants = products.data.flatMap((p) => p.variants.map((v) => ({ id: v.id, name: v.name === 'Regular' ? p.name : `${p.name} (${v.name})`, price: v.price, cost: v.cost })));
+    const variants = products.data.flatMap((p) => p.variants.map((v) => ({ id: v.id, name: v.name === 'Regular' ? p.name : `${p.name} (${v.name})`, price: v.price, cost: v.cost, size: v.name, category: p.category_id })));
     return { deals: deals.data, variants, byId: Object.fromEntries(variants.map((v) => [v.id, v])) };
 });
 const { busy, run } = useAction();
@@ -21,6 +21,15 @@ const picture = ref(null);
 const edit = (d) => {
     picture.value = null;
     form.value = d ? JSON.parse(JSON.stringify(d)) : { name: '', description: '', price: null, is_available: true, items: [{ product_variant_id: null, quantity: 1 }] };
+};
+// A buyer can choose between products of the same category and size, such as any Large pizza.
+const alternatives = (i) => {
+    const usual = list.data.byId[i.product_variant_id];
+    return usual ? list.data.variants.filter((v) => v.category === usual.category && v.size === usual.size) : [];
+};
+const letBuyerChoose = (i, yes) => {
+    i.options = yes ? alternatives(i).map((v) => v.id) : [];
+    i.label = yes ? i.label || `${list.data.byId[i.product_variant_id].size} ` : null;
 };
 const total = (key) => form.value.items.reduce((n, i) => n + (list.data.byId[i.product_variant_id]?.[key] ?? 0) * (i.quantity || 0), 0);
 const cost = computed(() => Math.round(total('cost') * 100) / 100);
@@ -56,9 +65,16 @@ const remove = () => run(async () => {
                 <fieldset>
                     <legend class="label">Products in this deal</legend>
                     <div v-for="(i, n) in form.items" :key="n" class="mb-2 grid grid-cols-[1fr_5rem_auto] gap-2">
-                        <select v-model="i.product_variant_id" class="input" aria-label="Product" required><option v-for="v in list.data.variants" :key="v.id" :value="v.id" :disabled="form.items.some((x) => x !== i && x.product_variant_id === v.id)">{{ v.name }}</option></select>
+                        <select v-model="i.product_variant_id" class="input" aria-label="Product" required @change="i.options = []; i.label = null"><option v-for="v in list.data.variants" :key="v.id" :value="v.id" :disabled="form.items.some((x) => x !== i && x.product_variant_id === v.id)">{{ v.name }}</option></select>
                         <input v-model.number="i.quantity" type="number" min="1" step="1" class="input" aria-label="Quantity" required />
                         <button type="button" class="btn btn-quiet w-11 !px-0" :disabled="form.items.length === 1" aria-label="Remove product" @click="form.items.splice(n, 1)"><Icon name="close" /></button>
+                        <div v-if="alternatives(i).length > 1" class="col-span-3">
+                            <Field :model-value="!!i.options?.length" type="checkbox" label="The buyer chooses which one" @update:model-value="letBuyerChoose(i, $event)" />
+                            <div v-if="i.options?.length" class="mb-3 rounded-lg border border-line p-3">
+                                <Field v-model="i.label" label="Called on the menu" placeholder="Large Pizza" maxlength="100" required />
+                                <div class="mt-2 grid gap-x-4 sm:grid-cols-2"><label v-for="v in alternatives(i)" :key="v.id" class="flex min-h-11 items-center gap-3"><input v-model="i.options" type="checkbox" :value="v.id" :disabled="v.id === i.product_variant_id" class="size-5 accent-leaf" />{{ v.name }}</label></div>
+                            </div>
+                        </div>
                     </div>
                     <button type="button" class="btn btn-small" @click="form.items.push({ product_variant_id: null, quantity: 1 })"><Icon name="plus" />Add product</button>
                 </fieldset>

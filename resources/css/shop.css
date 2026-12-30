@@ -1,0 +1,22 @@
+@import './app.css';
+
+/* The printed menu's own colours. Shared components take them from these names. */
+:root {
+    --color-leaf: #c22f28;
+    --color-leaf-deep: #332f30;
+    --color-leaf-soft: #fdeeb8;
+    --color-mango: #ffcc28;
+    --color-mango-soft: #fdeeb8;
+    --color-paper: #ffffff;
+    --color-line: #e4dfd2;
+    --color-ink: #2b2728;
+    --color-soft: #645d5a;
+}
+
+html { scroll-behavior: smooth; }
+
+/* The slanted red tab that heads every section of the printed menu. */
+.menu-tab { clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 50%, 100% 100%, 0 100%); }
+.price-tag { clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%); }
+
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }

@@ -8,6 +8,7 @@ import Expenses from './pages/Expenses.vue';
 import Inventory from './pages/Inventory.vue';
 import Login from './pages/Login.vue';
 import Movements from './pages/Movements.vue';
+import Orders from './pages/Orders.vue';
 import Pos from './pages/Pos.vue';
 import Products from './pages/Products.vue';
 import Purchases from './pages/Purchases.vue';
@@ -21,6 +22,7 @@ import Users from './pages/Users.vue';
 /** One list drives the routes, the menu and who can see what. */
 export const pages = [
     { path: '/sell', name: 'Sell', icon: 'sell', component: Pos, can: 'sales.create' },
+    { path: '/orders', name: 'Orders', icon: 'truck', component: Orders, can: 'orders.view' },
     { path: '/dashboard', name: 'Dashboard', icon: 'home', component: Dashboard, can: 'dashboard.view' },
     { path: '/sales', name: 'Sales', icon: 'bill', component: Sales, can: 'sales.view' },
     { path: '/inventory', name: 'Inventory', icon: 'box', component: Inventory, can: 'inventory.view', group: 'Stock' },
@@ -42,7 +44,7 @@ export const pages = [
 export const homeFor = (auth) => (auth.user?.role === 'cashier' ? '/sell' : pages.find((p) => p.path === '/dashboard' && auth.can(p.can))?.path ?? '/sell');
 
 export const router = createRouter({
-    history: createWebHistory(),
+    history: createWebHistory('/staff'),
     routes: [
         { path: '/login', component: Login, meta: { public: true } },
         ...pages.map(({ path, component, props, can, name }) => ({ path, component, props, meta: { can, title: name } })),

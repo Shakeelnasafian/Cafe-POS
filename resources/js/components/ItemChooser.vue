@@ -1,0 +1,73 @@
+<script setup>
+import { computed, reactive, ref, watch } from 'vue';
+import { amount, rs } from '../lib/format';
+import Icon from './Icon.vue';
+import Modal from './Modal.vue';
+
+/** Pick a size, extras and quantity, or the flavours inside a deal. Used by the till and the online shop. */
+const props = defineProps({ item: { type: Object, required: true }, action: { type: String, default: 'Add to bill' }, max: { type: Number, default: 999 } });
+const emit = defineEmits(['close', 'add']);
+const isDeal = props.item.type === 'deal';
+
+const variant = ref(props.item.variants?.[0]);
+const quantity = ref(1);
+const extras = reactive({});
+// A topping is priced by size, so changing the size changes the extras offered.
+const offered = computed(() => (props.item.extras ?? []).filter((e) => !e.for_size || e.for_size === variant.value.name));
+watch(variant, () => Object.keys(extras).forEach((id) => delete extras[id]));
+const picked = computed(() => offered.value.filter((e) => extras[e.id]).map((e) => ({ ...e, quantity: extras[e.id] })));
+
+// One question per piece: a deal with two pizzas asks twice.
+const pieces = (props.item.choices ?? []).flatMap((c, slot) => Array.from({ length: c.quantity }, (_, n) => ({ slot, title: c.quantity > 1 ? `${c.label} ${n + 1} of ${c.quantity}` : c.label, options: c.options })));
+const chosen = ref(pieces.map((p) => (p.options.length === 1 ? p.options[0] : null)));
+const unanswered = computed(() => chosen.value.filter((c) => !c).length);
+
+const price = computed(() => (isDeal ? props.item.price : variant.value.price + picked.value.reduce((n, e) => n + e.price * e.quantity, 0)));
+
+function dealContents() {
+    let slot = 0;
+    return props.item.contents.flatMap((c) => {
+        if (!c.choice) return [{ name: c.name, quantity: c.quantity }];
+        const mine = chosen.value.filter((_, i) => pieces[i].slot === slot);
+        slot++;
+        return mine.reduce((out, o) => {
+            const same = out.find((x) => x.name === o.full_name);
+            same ? same.quantity++ : out.push({ name: o.full_name, quantity: 1 });
+            return out;
+        }, []);
+    });
+}
+function add() {
+    const line = isDeal
+        ? { type: 'deal', id: props.item.id, name: props.item.name, price: props.item.price, extras: [], contents: dealContents(), choices: props.item.choices.map((_, slot) => chosen.value.filter((_, i) => pieces[i].slot === slot).map((o) => o.id)) }
+        : { type: 'product', id: variant.value.id, name: variant.value.name === 'Regular' ? props.item.name : `${props.item.name} (${variant.value.name})`, price: variant.value.price, extras: picked.value, contents: null };
+    emit('add', line, quantity.value);
+}
+</script>
+<template>
+    <Modal :title="item.name" @close="emit('close')">
+        <p v-if="isDeal" class="mb-4 text-soft">{{ item.contents.map((c) => `${c.quantity} ${c.name}`).join(', ') }}</p>
+        <p v-else-if="item.description" class="mb-4 text-soft">{{ item.description }}</p>
+        <fieldset v-for="(p, i) in pieces" :key="i" class="mb-5">
+            <legend class="label">{{ p.title }}</legend>
+            <div class="grid grid-cols-2 gap-2 sm:grid-cols-3"><button v-for="o in p.options" :key="o.id" type="button" class="choice py-2 leading-tight" :aria-pressed="chosen[i]?.id === o.id" @click="chosen[i] = o">{{ o.name.replace(/ Pizza$/, '') }}</button></div>
+        </fieldset>
+        <fieldset v-if="item.variants?.length > 1" class="mb-5">
+            <legend class="label">Size</legend>
+            <div class="grid grid-cols-2 gap-2 sm:grid-cols-3"><button v-for="v in item.variants" :key="v.id" type="button" class="choice py-2" :aria-pressed="variant.id === v.id" @click="variant = v">{{ v.name }}<span class="block text-sm font-normal">{{ rs(v.price) }}</span></button></div>
+        </fieldset>
+        <fieldset v-if="offered.length" class="mb-5">
+            <legend class="label">Extras</legend>
+            <div v-for="e in offered" :key="e.id" class="flex min-h-12 items-center justify-between border-b border-line">
+                <span>{{ e.name }} <span class="text-soft">+{{ amount(e.price) }}</span></span>
+                <span class="flex items-center gap-1">
+                    <button type="button" class="btn btn-small w-11 !px-0" :disabled="!extras[e.id]" :aria-label="`Less ${e.name}`" @click="extras[e.id]--"><Icon name="minus" /></button>
+                    <span class="w-7 text-center font-bold">{{ extras[e.id] ?? 0 }}</span>
+                    <button type="button" class="btn btn-small w-11 !px-0" :disabled="extras[e.id] >= 20" :aria-label="`More ${e.name}`" @click="extras[e.id] = (extras[e.id] ?? 0) + 1"><Icon name="plus" /></button>
+                </span>
+            </div>
+        </fieldset>
+        <div class="flex items-center justify-between"><span class="font-semibold">Quantity</span><span class="flex items-center gap-1"><button type="button" class="btn w-11 !px-0" :disabled="quantity < 2" aria-label="Less" @click="quantity--"><Icon name="minus" /></button><span class="w-10 text-center text-lg font-bold">{{ quantity }}</span><button type="button" class="btn w-11 !px-0" :disabled="quantity >= max" aria-label="More" @click="quantity++"><Icon name="plus" /></button></span></div>
+        <template #footer><button class="btn btn-main w-full justify-between" :disabled="unanswered > 0" @click="add"><span>{{ unanswered ? `Choose ${unanswered} more` : action }}</span><span>{{ rs(price * quantity) }}</span></button></template>
+    </Modal>
+</template>

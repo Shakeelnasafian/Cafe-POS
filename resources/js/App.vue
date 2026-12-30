@@ -8,11 +8,13 @@ import { printing } from './lib/print';
 import { toast, toasts } from './lib/ui';
 import { useAuth } from './stores/auth';
 import { useCatalog } from './stores/catalog';
+import { useOrders } from './stores/orders';
 import { useQueue } from './stores/queue';
 
 const auth = useAuth();
 const queue = useQueue();
 const catalog = useCatalog();
+const orders = useOrders();
 const router = useRouter();
 
 whenReachChanges((ok) => (auth.online = ok));
@@ -31,12 +33,14 @@ const tick = async () => {
 const wentOffline = () => (auth.online = false);
 let timer;
 let menuTimer;
+let orderTimer;
 onMounted(async () => {
     window.addEventListener('online', tick);
     window.addEventListener('offline', wentOffline);
     timer = setInterval(tick, 20000);
     // Other tills pick up price and menu changes without reloading.
     menuTimer = setInterval(() => auth.user && auth.online && catalog.refresh().catch(() => {}), 300000);
+    orderTimer = setInterval(() => auth.online && orders.check(), 15000);
     await queue.load();
     await auth.refresh();
     tick();
@@ -44,12 +48,14 @@ onMounted(async () => {
 onUnmounted(() => {
     clearInterval(timer);
     clearInterval(menuTimer);
+    clearInterval(orderTimer);
     window.removeEventListener('online', tick);
     window.removeEventListener('offline', wentOffline);
 });
 
 watch(() => auth.user?.id, (id) => id && catalog.load().catch(() => {}), { immediate: true });
 watch(() => auth.user?.id, (id) => id && queue.sync());
+watch(() => auth.user?.id, (id) => id && orders.check(), { immediate: true });
 watch(() => queue.justSynced, (n) => {
     if (!n) return;
     toast(n === 1 ? '1 saved sale sent to the server' : `${n} saved sales sent to the server`);

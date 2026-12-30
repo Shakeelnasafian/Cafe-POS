@@ -1,0 +1,96 @@
+/**
+ * A customer orders on a phone, the cashier takes the order, the customer sees it arrive.
+ * Needs a running server on a TEST database with WatanMenuSeeder, a `cashier` login (demo1234),
+ * online orders on and a delivery area:   node tests/browser/shop.cjs http://127.0.0.1:8000 [screenshot folder]
+ */
+const assert = require('node:assert');
+const { chromium } = require('playwright');
+const [url, shots] = process.argv.slice(2);
+
+(async () => {
+    const browser = await chromium.launch();
+    const problems = [];
+    const open = async (viewport) => {
+        const page = await (await browser.newContext({ viewport })).newPage();
+        page.setDefaultTimeout(8000);
+        page.on('console', (m) => m.type() === 'error' && problems.push(m.text()));
+        page.on('pageerror', (e) => problems.push(e.message));
+        return page;
+    };
+    const shot = async (page, name) => {
+        const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+        if (wide > 0) problems.push(`${name} is ${wide}px too wide`);
+        if (shots) await page.screenshot({ path: `${shots}/${name}.png` });
+    };
+    const button = (page, name) => page.getByRole('button', { name });
+    try {
+        const customer = await open({ width: 360, height: 740 });
+        await customer.goto(url);
+        await button(customer, /^Deal 8/).waitFor();
+        await shot(customer, 'shop-top');
+        await button(customer, /^Deal 8/).click();
+        assert(await button(customer, /Choose 3 more/).isDisabled());
+        await customer.getByRole('group', { name: 'Medium Pizza 1 of 2' }).getByRole('button', { name: 'Chicken Tikka' }).click();
+        await customer.getByRole('group', { name: 'Medium Pizza 2 of 2' }).getByRole('button', { name: 'Cheese Lover' }).click();
+        await customer.getByRole('group', { name: 'Small Pizza' }).getByRole('button', { name: 'Hot & Spicy' }).click();
+        await shot(customer, 'shop-deal');
+        await button(customer, /Add to cart/).click();
+        await button(customer, /^Fajita Pizza/).click();
+        await button(customer, /^Large/).click();
+        await button(customer, 'More Extra Topping').click();
+        await shot(customer, 'shop-pizza');
+        await button(customer, /Add to cart.*1,300/).click();
+        await customer.reload();
+        await button(customer, /View cart \(2\)/).click();
+        await shot(customer, 'shop-cart');
+        await button(customer, /Continue/).click();
+        await customer.getByLabel('Name').fill('Test Customer');
+        await customer.getByLabel('Mobile number').fill('+92 300 1234567');
+        await customer.getByLabel('Area').selectOption({ index: 1 });
+        await customer.getByLabel(/^Address/).fill('House 5, near the mosque');
+        await shot(customer, 'shop-details');
+        // The order arrives but the answer is lost; pressing again must not order twice.
+        await customer.route('**/shop/orders', async (r) => { await r.fetch(); await r.abort(); }, { times: 1 });
+        await button(customer, 'Place order').click();
+        await customer.getByText(/No connection/).first().waitFor();
+        await button(customer, 'Place order').click();
+        await customer.getByText('Being prepared').waitFor();
+        await shot(customer, 'shop-track');
+
+        const staff = await open({ width: 1280, height: 800 });
+        await staff.goto(`${url}/staff`);
+        await staff.getByLabel('Username').fill('cashier');
+        await staff.getByLabel('Password').fill('demo1234');
+        await button(staff, 'Sign in').click();
+        await staff.getByText('1 new online order').waitFor();
+        await shot(staff, 'staff-sell');
+        await button(staff, /^Deal 1 /).click();
+        await staff.getByRole('dialog').getByRole('button', { name: 'Chicken Tikka' }).click();
+        await button(staff, /Add to bill/).click();
+        await staff.getByText(/1 Chicken Tikka Pizza \(Small\)/).waitFor();
+        await staff.getByText('1 new online order').click();
+        await button(staff, 'Accept').waitFor();
+        await shot(staff, 'staff-orders');
+        await button(staff, 'Accept').click();
+        await staff.getByText('Collect in cash').first().waitFor();
+        await shot(staff, 'staff-bill');
+        await button(staff, 'Close').click();
+        await button(staff, 'Sent with rider').click();
+        await button(staff, /^Delivered/).click();
+        await staff.getByText('No orders right now').waitFor();
+
+        await customer.reload();
+        await customer.locator('[aria-current=step]', { hasText: 'Delivered' }).waitFor();
+        await shot(customer, 'shop-delivered');
+        const desktop = await open({ width: 1280, height: 800 });
+        await desktop.goto(url);
+        await button(desktop, /^Deal 8/).waitFor();
+        await shot(desktop, 'shop-desktop');
+        await desktop.goto(`${url}/#c1`);
+        await shot(desktop, 'shop-desktop-pizza');
+        assert.deepStrictEqual(problems.filter((p) => !/ERR_FAILED/.test(p)), []);
+        console.log('Online order: passed');
+    } finally {
+        await browser.close();
+    }
+})().catch((e) => { console.error(e); process.exitCode = 1; });

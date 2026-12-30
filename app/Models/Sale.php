@@ -11,7 +11,7 @@ class Sale extends Model
     protected $guarded = [];
 
     protected $casts = [
-        'subtotal' => 'float', 'discount_value' => 'float', 'discount_amount' => 'float', 'total' => 'float',
+        'subtotal' => 'float', 'discount_value' => 'float', 'discount_amount' => 'float', 'delivery_charge' => 'float', 'total' => 'float',
         'cost_total' => 'float', 'amount_received' => 'float', 'change_due' => 'float', 'food_made' => 'boolean',
         'sold_at' => 'datetime', 'cancelled_at' => 'datetime',
     ];

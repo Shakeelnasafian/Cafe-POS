@@ -45,7 +45,7 @@ const save = (thenRecipe) => run(async () => {
 }, 'Product saved');
 
 const small = ref(null); // a category or an extra
-const addExtra = () => (small.value = { kind: 'extras', name: '', price: null, is_available: true });
+const addExtra = () => (small.value = { kind: 'extras', name: '', price: null, is_available: true, for_size: null });
 const addCategory = () => (small.value = { kind: 'categories', name: '', sort: list.data.categories.length });
 const saveSmall = () => run(async () => {
     const { kind, id, ...body } = small.value;
@@ -77,15 +77,16 @@ const remove = () => run(async () => {
 
         <DataTable v-if="tab === 'products'" :rows="rows" :loading="list.loading" :error="list.error" clickable empty="No products yet. Start with a category, then add what you sell." :columns="[{ key: 'name', label: 'Product' }, { key: 'category', label: 'Category' }, { key: 'price', label: 'Price', type: 'money' }, { key: 'cost', label: 'Cost', type: 'money' }, { key: 'profit', label: 'Profit', type: 'money' }, { key: 'state', label: 'Status' }]" @open="edit" @retry="list.reload">
             <template #name="{ row }"><span class="flex items-center gap-3"><img v-if="row.image" :src="row.image" alt="" class="size-10 rounded object-cover" />{{ row.name }}</span></template>
-            <template v-for="k in ['price', 'cost', 'profit']" :key="k" #[k]="{ row }"><span v-for="v in row.variants" :key="v.id" class="block"><span v-if="k === 'price' && row.variants.length > 1" class="mr-2 text-soft">{{ v.name }}</span>{{ amount(v[k]) }}</span></template>
+            <template v-for="k in ['price', 'cost', 'profit']" :key="k" #[k]="{ row }"><span v-for="v in row.variants" :key="v.id" class="block"><span v-if="k === 'price' && row.variants.length > 1" class="mr-2 text-soft">{{ v.name }}</span>{{ k === 'price' && !v.price ? 'Deals only' : amount(v[k]) }}</span></template>
             <template #state="{ row }"><span class="tag" :class="row.is_available ? 'bg-leaf-soft text-leaf' : 'bg-line'">{{ row.is_available ? 'On sale' : 'Off' }}</span><span v-if="row.variants.some((v) => !v.has_recipe)" class="tag ml-1 bg-mango-soft">No recipe</span></template>
         </DataTable>
         <DataTable v-else-if="tab === 'categories'" :rows="list.data?.categories" :error="list.error" empty="Add a category such as Pizza or Rolls." :columns="[{ key: 'name', label: 'Category' }, { key: 'products_count', label: 'Products', type: 'number' }, { key: 'sort', label: 'Order on the menu', type: 'number' }]">
             <template #actions="{ row }"><button class="btn btn-small" @click="small = { kind: 'categories', id: row.id, name: row.name, sort: row.sort }">Edit</button> <button class="btn btn-small text-chilli" @click="removing = { kind: 'categories', ...row }">Delete</button></template>
         </DataTable>
         <DataTable v-else :rows="list.data?.extras" :error="list.error" empty="Extras are add-ons such as extra cheese. Add one, then tick it on the products that offer it." :columns="[{ key: 'name', label: 'Extra' }, { key: 'price', label: 'Price', type: 'money' }, { key: 'cost', label: 'Cost', type: 'money' }, { key: 'state', label: 'Status' }]">
+            <template #name="{ row }">{{ row.name }}{{ row.for_size ? ` (${row.for_size})` : '' }}</template>
             <template #state="{ row }"><span class="tag" :class="row.is_available ? 'bg-leaf-soft text-leaf' : 'bg-line'">{{ row.is_available ? 'On sale' : 'Off' }}</span><span v-if="!row.has_recipe" class="tag ml-1 bg-mango-soft">No recipe</span></template>
-            <template #actions="{ row }"><button class="btn btn-small" @click="recipe = { type: 'extra', id: row.id }">Recipe</button> <button class="btn btn-small" @click="small = { kind: 'extras', id: row.id, name: row.name, price: row.price, is_available: row.is_available }">Edit</button> <button class="btn btn-small text-chilli" @click="removing = { kind: 'extras', ...row }">Delete</button></template>
+            <template #actions="{ row }"><button class="btn btn-small" @click="recipe = { type: 'extra', id: row.id }">Recipe</button> <button class="btn btn-small" @click="small = { kind: 'extras', id: row.id, name: row.name, price: row.price, is_available: row.is_available, for_size: row.for_size }">Edit</button> <button class="btn btn-small text-chilli" @click="removing = { kind: 'extras', ...row }">Delete</button></template>
         </DataTable>
 
         <Modal v-if="form" wide :title="form.id ? form.name : 'Add product'" @close="form = null">
@@ -107,9 +108,9 @@ const remove = () => run(async () => {
                         </div>
                     </div>
                     <button type="button" class="btn btn-small mt-2" @click="form.variants.push({ name: '', price: null, purchase_price: null })"><Icon name="plus" />Add a size</button>
-                    <p class="mt-2 text-sm text-soft">Use "Regular" when there is only one size. Purchase price is the cost only while there is no recipe.</p>
+                    <p class="mt-2 text-sm text-soft">Use "Regular" when there is only one size. Purchase price is the cost only while there is no recipe. A selling price of 0 means it is sold only inside deals.</p>
                 </fieldset>
-                <fieldset v-if="list.data.extras.length"><legend class="label">Extras offered</legend><div class="grid gap-x-4 sm:grid-cols-2"><label v-for="e in list.data.extras" :key="e.id" class="flex min-h-11 items-center gap-3"><input v-model="form.extras" type="checkbox" :value="e.id" class="size-5 accent-leaf" />{{ e.name }} <span class="text-soft">{{ rs(e.price) }}</span></label></div></fieldset>
+                <fieldset v-if="list.data.extras.length"><legend class="label">Extras offered</legend><div class="grid gap-x-4 sm:grid-cols-2"><label v-for="e in list.data.extras" :key="e.id" class="flex min-h-11 items-center gap-3"><input v-model="form.extras" type="checkbox" :value="e.id" class="size-5 accent-leaf" />{{ e.name }}{{ e.for_size ? ` (${e.for_size})` : '' }} <span class="text-soft">{{ rs(e.price) }}</span></label></div></fieldset>
                 <Field v-model="form.is_available" type="checkbox" label="On sale now" />
             </form>
             <template #footer><button v-if="form.id" class="btn mr-auto text-chilli" @click="removing = { kind: 'products', id: form.id, name: form.name }; form = null">Delete</button><button v-if="!form.id" class="btn" :disabled="busy" @click="save(true)">Save and add recipe</button><button form="product" class="btn btn-main" :disabled="busy">Save product</button></template>
@@ -117,7 +118,7 @@ const remove = () => run(async () => {
         <Modal v-if="small" :title="small.kind === 'extras' ? 'Extra' : 'Category'" @close="small = null">
             <form id="small" class="space-y-4" @submit.prevent="saveSmall">
                 <Field v-model="small.name" label="Name" maxlength="100" required />
-                <template v-if="small.kind === 'extras'"><Field v-model="small.price" label="Selling price" type="number" min="0" required /><Field v-model="small.is_available" type="checkbox" label="On sale now" /></template>
+                <template v-if="small.kind === 'extras'"><Field v-model="small.price" label="Selling price" type="number" min="0" required /><Field v-model="small.for_size" label="Only for this size (optional)" maxlength="60" hint="Such as Large. Add one extra per size when the price depends on the size." /><Field v-model="small.is_available" type="checkbox" label="On sale now" /></template>
                 <Field v-else v-model="small.sort" label="Order on the menu" type="number" min="0" hint="Smaller numbers come first" />
             </form>
             <template #footer><button form="small" class="btn btn-main" :disabled="busy">Save</button></template>

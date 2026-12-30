@@ -23,7 +23,8 @@ Edit `.env`: `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL=https://your-doma
 ```bash
 composer install --no-dev --optimize-autoloader
 php artisan key:generate && php artisan storage:link
-php artisan migrate --seed --force        # chicken items and expense categories, no demo data
+php artisan migrate --force
+php artisan db:seed --class=WatanMenuSeeder --force   # the printed menu; skips itself if products exist
 npm ci && npm run build
 php artisan optimize
 sudo chown -R www-data:www-data storage bootstrap/cache
@@ -52,9 +53,16 @@ git pull && composer install --no-dev --optimize-autoloader && npm ci && npm run
 php artisan migrate --force && php artisan optimize && sudo systemctl reload php8.3-fpm
 ```
 
+## Online orders
+
+Customers use `https://your-domain/`; staff use `https://your-domain/staff`. Orders are off until you start them:
+
+1. **Settings:** set the hours, the night hours and the smallest order. Edit each delivery area's day and night charge, then tick *Deliver here now*.
+2. **Orders:** press *Start taking orders*. Keep this app open on the till; it rings until someone answers.
+
 ## On each device
 
-Open the address in Chrome, sign in once with internet, then menu > *Add to Home screen* (Android) or *Install* (desktop).
+Open `https://your-domain/staff` in Chrome, sign in once with internet, then menu > *Add to Home screen* (Android) or *Install* (desktop).
 
 **Printers:** install the printer in the device's own settings; the app prints through the normal print dialog. Bluetooth
 receipt printers on Android usually need the maker's print service or an app such as RawBT, which then appears in that dialog.

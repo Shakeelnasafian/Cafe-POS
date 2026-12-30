@@ -3,9 +3,10 @@ import { computed, ref, watch } from 'vue';
 import BillPaper from '../components/BillPaper.vue';
 import Checkout from '../components/Checkout.vue';
 import Icon from '../components/Icon.vue';
+import ItemChooser from '../components/ItemChooser.vue';
 import Modal from '../components/Modal.vue';
 import PrintButtons from '../components/PrintButtons.vue';
-import { lineKey, totals, unitPrice } from '../lib/cart';
+import { addLine, changeLine, readCart, reprice, totals, unitPrice } from '../lib/cart';
 import { amount, rs } from '../lib/format';
 import { useCatalog } from '../stores/catalog';
 
@@ -31,45 +32,22 @@ const tiles = computed(() => {
 });
 
 // The open bill survives a reload or a closed app.
-const readCart = () => {
-    try {
-        return JSON.parse(localStorage.getItem('cart')) ?? [];
-    } catch {
-        return [];
-    }
-};
-const lines = ref(readCart());
+const lines = ref(readCart('cart'));
 watch(lines, (v) => localStorage.setItem('cart', JSON.stringify(v)), { deep: true });
 const sum = computed(() => totals(lines.value));
 const count = computed(() => lines.value.reduce((n, l) => n + l.quantity, 0));
 
 const choosing = ref(null);
 function tap(tile) {
-    if (tile.type === 'deal') return add({ type: 'deal', id: tile.id, name: tile.name, price: tile.price, extras: [], contents: tile.contents });
-    if (tile.variants.length === 1 && !tile.extras.length) return addProduct(tile, tile.variants[0], []);
-    choosing.value = { tile, variant: tile.variants[0], extras: {}, quantity: 1 };
-}
-function addProduct(tile, variant, extras, quantity = 1) {
-    add({ type: 'product', id: variant.id, name: variant.name === 'Regular' ? tile.name : `${tile.name} (${variant.name})`, price: variant.price, extras, contents: null }, quantity);
+    if (tile.type === 'deal' ? tile.choices?.length : tile.variants.length > 1 || tile.extras.length) return (choosing.value = tile);
+    const [only] = tile.variants ?? [];
+    add(only
+        ? { type: 'product', id: only.id, name: only.name === 'Regular' ? tile.name : `${tile.name} (${only.name})`, price: only.price, extras: [], contents: null }
+        : { type: 'deal', id: tile.id, name: tile.name, price: tile.price, extras: [], contents: tile.contents });
 }
 function add(line, quantity = 1) {
-    const key = lineKey(line.type, line.id, line.extras);
-    const same = lines.value.find((l) => l.key === key);
-    if (same) same.quantity += quantity;
-    else lines.value.push({ ...line, key, quantity });
-}
-function addChosen() {
-    const { tile, variant, extras, quantity } = choosing.value;
-    addProduct(tile, variant, tile.extras.filter((e) => extras[e.id]).map((e) => ({ ...e, quantity: extras[e.id] })), quantity);
+    addLine(lines.value, line, quantity);
     choosing.value = null;
-}
-const chosenPrice = computed(() => {
-    const c = choosing.value;
-    return c && (c.variant.price + c.tile.extras.reduce((n, e) => n + e.price * (c.extras[e.id] ?? 0), 0)) * c.quantity;
-});
-function change(line, by) {
-    line.quantity += by;
-    if (line.quantity < 1) lines.value.splice(lines.value.indexOf(line), 1);
 }
 
 const cartOpen = ref(false);
@@ -80,18 +58,6 @@ function finished(outcome) {
     cartOpen.value = false;
     lines.value = [];
     result.value = outcome;
-}
-// After a price change, bring the open bill in line with the new menu.
-function reprice() {
-    for (const line of [...lines.value]) {
-        const source = line.type === 'deal' ? catalog.data.deals.find((d) => d.id === line.id) : catalog.data.products.flatMap((p) => p.variants.map((v) => ({ ...v, extras: p.extras }))).find((v) => v.id === line.id);
-        if (!source) {
-            lines.value.splice(lines.value.indexOf(line), 1);
-            continue;
-        }
-        line.price = source.price;
-        line.extras = line.extras.map((e) => ({ ...e, price: source.extras?.find((x) => x.id === e.id)?.price ?? e.price }));
-    }
 }
 </script>
 
@@ -133,13 +99,14 @@ function reprice() {
                 <ul v-else class="min-h-0 flex-1 overflow-y-auto px-4">
                     <li v-for="l in lines" :key="l.key" class="border-t border-dashed border-line py-3">
                         <div class="flex justify-between gap-3"><span class="font-semibold">{{ l.name }}</span><span class="font-semibold">{{ amount(unitPrice(l) * l.quantity) }}</span></div>
+                        <p v-if="l.choices" class="text-sm text-soft">{{ l.contents.map((c) => `${c.quantity} ${c.name}`).join(', ') }}</p>
                         <p v-for="e in l.extras" :key="e.id" class="text-sm text-soft">+ {{ e.quantity > 1 ? `${e.quantity} x ` : '' }}{{ e.name }}</p>
                         <div class="mt-2 flex items-center gap-1">
-                            <button class="btn btn-small w-11 !px-0" :aria-label="`One less ${l.name}`" @click="change(l, -1)"><Icon name="minus" /></button>
+                            <button class="btn btn-small w-11 !px-0" :aria-label="`One less ${l.name}`" @click="changeLine(lines, l, -1)"><Icon name="minus" /></button>
                             <span class="w-10 text-center text-lg font-bold">{{ l.quantity }}</span>
-                            <button class="btn btn-small w-11 !px-0" :aria-label="`One more ${l.name}`" @click="change(l, 1)"><Icon name="plus" /></button>
+                            <button class="btn btn-small w-11 !px-0" :aria-label="`One more ${l.name}`" @click="changeLine(lines, l, 1)"><Icon name="plus" /></button>
                             <span class="ml-2 text-sm text-soft">{{ amount(unitPrice(l)) }} each</span>
-                            <button class="btn btn-quiet btn-small ml-auto w-11 !px-0 text-soft" :aria-label="`Remove ${l.name}`" @click="change(l, -l.quantity)"><Icon name="close" /></button>
+                            <button class="btn btn-quiet btn-small ml-auto w-11 !px-0 text-soft" :aria-label="`Remove ${l.name}`" @click="changeLine(lines, l, -l.quantity)"><Icon name="close" /></button>
                         </div>
                     </li>
                 </ul>
@@ -151,27 +118,9 @@ function reprice() {
 
         <button v-if="count && !cartOpen" class="fixed inset-x-3 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 flex min-h-14 items-center justify-between rounded-xl bg-mango px-5 text-lg font-bold shadow-lg lg:hidden" @click="cartOpen = true"><span>See bill ({{ count }})</span><span>{{ rs(sum.total) }}</span></button>
 
-        <Modal v-if="choosing" :title="choosing.tile.name" @close="choosing = null">
-            <fieldset v-if="choosing.tile.variants.length > 1" class="mb-5">
-                <legend class="label">Size</legend>
-                <div class="grid grid-cols-2 gap-2 sm:grid-cols-3"><button v-for="v in choosing.tile.variants" :key="v.id" class="choice py-2" :aria-pressed="choosing.variant.id === v.id" @click="choosing.variant = v">{{ v.name }}<span class="block text-sm font-normal">{{ rs(v.price) }}</span></button></div>
-            </fieldset>
-            <fieldset v-if="choosing.tile.extras.length" class="mb-5">
-                <legend class="label">Extras</legend>
-                <div v-for="e in choosing.tile.extras" :key="e.id" class="flex min-h-12 items-center justify-between border-b border-line">
-                    <span>{{ e.name }} <span class="text-soft">+{{ amount(e.price) }}</span></span>
-                    <span class="flex items-center gap-1">
-                        <button class="btn btn-small w-10 !px-0" :disabled="!choosing.extras[e.id]" :aria-label="`Less ${e.name}`" @click="choosing.extras[e.id]--"><Icon name="minus" /></button>
-                        <span class="w-7 text-center font-bold">{{ choosing.extras[e.id] ?? 0 }}</span>
-                        <button class="btn btn-small w-10 !px-0" :disabled="choosing.extras[e.id] >= 20" :aria-label="`More ${e.name}`" @click="choosing.extras[e.id] = (choosing.extras[e.id] ?? 0) + 1"><Icon name="plus" /></button>
-                    </span>
-                </div>
-            </fieldset>
-            <div class="flex items-center justify-between"><span class="font-semibold">Quantity</span><span class="flex items-center gap-1"><button class="btn w-11 !px-0" :disabled="choosing.quantity < 2" aria-label="Less" @click="choosing.quantity--"><Icon name="minus" /></button><span class="w-10 text-center text-lg font-bold">{{ choosing.quantity }}</span><button class="btn w-11 !px-0" aria-label="More" @click="choosing.quantity++"><Icon name="plus" /></button></span></div>
-            <template #footer><button class="btn btn-main w-full justify-between" @click="addChosen"><span>Add to bill</span><span>{{ rs(chosenPrice) }}</span></button></template>
-        </Modal>
+        <ItemChooser v-if="choosing" :item="choosing" @close="choosing = null" @add="add" />
 
-        <Checkout v-if="paying" :lines="lines" @close="paying = false" @done="finished" @repriced="reprice" />
+        <Checkout v-if="paying" :lines="lines" @close="paying = false" @done="finished" @repriced="reprice(lines, catalog.data)" />
 
         <Modal v-if="result" :title="result.sale.change_due > 0 ? `Give change: ${rs(result.sale.change_due)}` : 'Sale complete'" @close="result = null">
             <p v-if="result.offline" class="mb-4 rounded-lg bg-mango-soft p-3">Saved on this device. It will be sent when the internet is back, and stock will update then.</p>

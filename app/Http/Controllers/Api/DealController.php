@@ -13,7 +13,7 @@ use Illuminate\Validation\Rule;
 
 class DealController extends Controller
 {
-    private const WITH = ['items.variant.product', 'items.variant.recipe.inventoryItem'];
+    private const WITH = ['items.variant.product', 'items.variant.recipe.inventoryItem', 'items.options'];
 
     public function __construct(private RecipeService $recipes) {}
 
@@ -58,12 +58,20 @@ class DealController extends Controller
             'items' => 'required|array|min:1|max:30',
             'items.*.product_variant_id' => ['required', 'integer', 'distinct', Rule::exists('product_variants', 'id')->whereNull('deleted_at')],
             'items.*.quantity' => 'required|integer|min:1|max:100',
+            'items.*.label' => 'nullable|string|max:100',
+            'items.*.options' => 'nullable|array|max:100',
+            'items.*.options.*' => ['integer', Rule::exists('product_variants', 'id')->whereNull('deleted_at')],
         ]);
         DB::transaction(function () use ($deal, $data) {
             $isNew = ! $deal->exists;
             $deal->fill(collect($data)->except('items')->all())->save();
             $deal->items()->delete();
-            $deal->items()->createMany(array_map(fn ($i) => ['product_variant_id' => $i['product_variant_id'], 'quantity' => $i['quantity']], $data['items']));
+            foreach ($data['items'] as $i) {
+                $options = $i['options'] ?? [];
+                $deal->items()->create(['product_variant_id' => $i['product_variant_id'], 'quantity' => $i['quantity'], 'label' => $options ? ($i['label'] ?? null) ?: 'Your choice' : null])
+                    // The usual one is always among the choices.
+                    ->options()->sync($options ? array_unique([...$options, $i['product_variant_id']]) : []);
+            }
             ActivityLog::record($isNew ? 'deal.created' : 'deal.updated', ($isNew ? 'Added' : 'Updated')." deal {$deal->name} at Rs {$deal->price}", $deal);
         });
 
@@ -80,7 +88,7 @@ class DealController extends Controller
             'cost' => $cost,
             'profit' => round($deal->price - $cost, 2),
             'separate_price' => $deal->items->sum(fn ($i) => $i->variant->price * $i->quantity),
-            'items' => $deal->items->map(fn ($i) => ['product_variant_id' => $i->product_variant_id, 'quantity' => $i->quantity, 'name' => $i->variant->label()]),
+            'items' => $deal->items->map(fn ($i) => ['product_variant_id' => $i->product_variant_id, 'quantity' => $i->quantity, 'name' => $i->options->isEmpty() ? $i->variant->label() : $i->label, 'label' => $i->label, 'options' => $i->options->pluck('id')]),
         ];
     }
 }
