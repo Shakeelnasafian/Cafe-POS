@@ -5,7 +5,7 @@ import Icon from './Icon.vue';
 import Modal from './Modal.vue';
 
 /** Pick a size, extras and quantity, or the flavours inside a deal. Used by the till and the online shop. */
-const props = defineProps({ item: { type: Object, required: true }, action: { type: String, default: 'Add to bill' }, max: { type: Number, default: 999 } });
+const props = defineProps({ item: { type: Object, required: true }, action: { type: String, default: 'Add to bill' }, max: { type: Number, default: 999 }, photo: Boolean });
 const emit = defineEmits(['close', 'add']);
 const isDeal = props.item.type === 'deal';
 
@@ -46,11 +46,12 @@ function add() {
 </script>
 <template>
     <Modal :title="item.name" @close="emit('close')">
+        <img v-if="photo && item.image" :src="item.image" alt="" class="-mx-5 -mt-5 mb-4 h-40 w-[calc(100%+2.5rem)] max-w-none object-cover sm:h-52" />
         <p v-if="isDeal" class="mb-4 text-soft">{{ item.contents.map((c) => `${c.quantity} ${c.name}`).join(', ') }}</p>
         <p v-else-if="item.description" class="mb-4 text-soft">{{ item.description }}</p>
         <fieldset v-for="(p, i) in pieces" :key="i" class="mb-5">
             <legend class="label">{{ p.title }}</legend>
-            <div class="grid grid-cols-2 gap-2 sm:grid-cols-3"><button v-for="o in p.options" :key="o.id" type="button" class="choice py-2 leading-tight" :aria-pressed="chosen[i]?.id === o.id" @click="chosen[i] = o">{{ o.name.replace(/ Pizza$/, '') }}</button></div>
+            <div class="grid gap-2 sm:grid-cols-3" :class="p.options.length === 3 ? 'grid-cols-3' : 'grid-cols-2'"><button v-for="o in p.options" :key="o.id" type="button" class="choice px-2 py-2 leading-tight" :aria-pressed="chosen[i]?.id === o.id" @click="chosen[i] = o">{{ o.name.replace(/ Pizza$/, '') }}</button></div>
         </fieldset>
         <fieldset v-if="item.variants?.length > 1" class="mb-5">
             <legend class="label">Size</legend>

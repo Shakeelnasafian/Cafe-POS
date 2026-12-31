@@ -22,6 +22,7 @@ const paths = {
     close: 'M6 6l12 12M18 6L6 18',
     search: 'M11 5a6 6 0 1 0 0 12 6 6 0 0 0 0-12zM15.500 15.500L20 20',
     out: 'M14 4h6v16h-6M4 12h11M11 8l4 4-4 4',
+    phone: 'M6 4h3l2 5-2.500 1.500a11 11 0 0 0 5 5L15 13l5 2v3a2 2 0 0 1-2 2A15 15 0 0 1 4 6a2 2 0 0 1 2-2z',
     print: 'M7 9V4h10v5M7 17H4V9h16v8h-3M7 14h10v6H7z',
 };
 </script>
