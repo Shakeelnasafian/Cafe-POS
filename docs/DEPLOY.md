@@ -1,57 +1,45 @@
-# Putting Cafe POS on a VPS
+# Putting Watan Cafe on a VPS
 
-For Ubuntu 24.04. Point your domain's A record at the server first. **HTTPS is required**: browsers only allow
-offline selling and installing the app on https.
+Uses Docker. Everything it creates is named `watan-cafe` and has its own database and network, so it can share a
+server with other apps. It listens on one port that only the server itself can reach; the server's web server
+passes the domain to it. **HTTPS is required**: browsers only allow offline selling, installing the app and sharing
+a location on https.
 
 ## First time
 
 ```bash
-sudo apt install nginx mariadb-server certbot python3-certbot-nginx unzip git composer npm \
-  php8.3-fpm php8.3-cli php8.3-mysql php8.3-gd php8.3-zip php8.3-mbstring php8.3-xml php8.3-curl php8.3-intl
-node -v   # Vite needs 20.19 or newer; install a current Node if this is older
-
-sudo mysql -e "CREATE DATABASE cafe_pos CHARACTER SET utf8mb4;
-  CREATE USER 'cafe_pos'@'127.0.0.1' IDENTIFIED BY 'A-LONG-PASSWORD';
-  GRANT ALL ON cafe_pos.* TO 'cafe_pos'@'127.0.0.1';"
-
-sudo git clone <this repository> /var/www/cafe-pos && cd /var/www/cafe-pos
-sudo chown -R $USER:www-data . && cp .env.example .env
+git clone <this repository> /opt/watan-cafe && cd /opt/watan-cafe
+./deploy/install.sh https://your-domain        # add a port at the end if 8095 is taken
+docker compose exec -u www-data app php artisan app:admin owner --name="Your Name"   # asks for a password
 ```
 
-Edit `.env`: `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL=https://your-domain`, `DB_PASSWORD=...`. Then:
+This makes `.env` with random passwords. **Keep a copy of `.env` somewhere safe.**
 
-```bash
-composer install --no-dev --optimize-autoloader
-php artisan key:generate && php artisan storage:link
-php artisan migrate --force
-php artisan db:seed --class=WatanMenuSeeder --force   # the printed menu; skips itself if products exist
-npm ci && npm run build
-php artisan optimize
-sudo chown -R www-data:www-data storage bootstrap/cache
-sudo -u www-data php artisan app:admin owner --name="Your Name"   # asks for a password
+Then point the domain's A record at the server and connect the web server:
 
-sudo cp deploy/nginx.conf /etc/nginx/sites-available/cafe-pos      # edit the domain
-sudo ln -s /etc/nginx/sites-available/cafe-pos /etc/nginx/sites-enabled/ && sudo nginx -t && sudo systemctl reload nginx
-sudo certbot --nginx -d your-domain
-```
+- **nginx on the server:** copy `deploy/nginx-docker.conf` to `/etc/nginx/sites-available/watan-cafe`, change the name and
+  port, link it into `sites-enabled`, run `sudo nginx -t && sudo systemctl reload nginx`, then `sudo certbot --nginx -d your-domain`.
+- **Another web server or panel:** send the domain to `http://127.0.0.1:8095`, passing `Host`, `X-Forwarded-For` and
+  `X-Forwarded-Proto`, and allow uploads of 512 MB.
+- **A proxy that itself runs in Docker** cannot reach `127.0.0.1` of the server. Connect it to the app's network with
+  `docker network connect watan-cafe_default <proxy container>` and send the domain to `http://watan-cafe-app-1:80`.
 
-In `/etc/php/8.3/fpm/php.ini` set `upload_max_filesize = 512M` and `post_max_size = 512M`, then `sudo systemctl restart php8.3-fpm`.
+## Changing the domain later
 
-Daily backups need one line in `sudo crontab -u www-data -e`:
-
-```
-* * * * * cd /var/www/cafe-pos && php artisan schedule:run >> /dev/null 2>&1
-```
-
-Backups stay on the same server for 30 days. **Download one regularly**; a backup on a lost server is lost too.
+Change `APP_URL` in `.env`, run `docker compose up -d --wait`, then change the name in the web server and get a certificate for it.
 
 ## Updating
 
 ```bash
-cd /var/www/cafe-pos && sudo -u www-data php artisan backup:run
-git pull && composer install --no-dev --optimize-autoloader && npm ci && npm run build
-php artisan migrate --force && php artisan optimize && sudo systemctl reload php8.3-fpm
+cd /opt/watan-cafe && git pull && ./deploy/install.sh     # backs up first, keeps all data
 ```
+
+## Looking after it
+
+- Logs: `docker compose logs --tail 100 app`. Stop: `docker compose stop`. Start: `docker compose up -d`.
+- **Never run `docker compose down -v`**: `-v` erases the database, the pictures and the backups.
+- A backup is made every day at 5:30 am and kept 30 days, on the same server. **Download one regularly** from the
+  Backups page; a backup on a lost server is lost too.
 
 ## Online orders
 
