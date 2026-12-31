@@ -2,6 +2,7 @@
 import { ref } from 'vue';
 import { useRouter } from 'vue-router';
 import Field from '../components/Field.vue';
+import { explain } from '../lib/ui';
 import { homeFor } from '../router';
 import { useAuth } from '../stores/auth';
 
@@ -18,7 +19,7 @@ async function submit() {
         await auth.login(username.value.trim(), password.value);
         router.push(homeFor(auth));
     } catch (e) {
-        error.value = e.status === 429 ? 'Too many tries. Wait a minute, then try again.' : e.message;
+        error.value = explain(e);
     } finally {
         busy.value = false;
     }

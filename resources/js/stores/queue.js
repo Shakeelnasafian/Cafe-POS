@@ -1,7 +1,8 @@
 import { defineStore } from 'pinia';
-import { api, NetworkError } from '../lib/api';
+import { api, NetworkError, Notice } from '../lib/api';
 import { toPayload, localBill } from '../lib/cart';
 import { nextOfflineRef, salesStore } from '../lib/db';
+import { explain } from '../lib/ui';
 import { useAuth } from './auth';
 
 /**
@@ -35,7 +36,12 @@ export const useQueue = defineStore('queue', {
                 uuid: payload.uuid, payload, state: 'sending', queued_at: Date.now(), error: null,
                 bill: localBill(plainLines, payload, null, user),
             };
-            await salesStore.put(record);
+            try {
+                await salesStore.put(record);
+            } catch (error) {
+                console.error(error);
+                throw new Notice('This sale was NOT saved, because this device could not store it. The bill is still here. Refresh the page, then take payment again.');
+            }
 
             try {
                 const { data, warnings } = await api.post('/sales', payload, { timeout: useAuth().online ? 8000 : 2500 });
@@ -45,10 +51,17 @@ export const useQueue = defineStore('queue', {
                 // Refused with a reason the cashier can fix. Anything else is kept on the device.
                 if ([403, 409, 422].includes(error.status)) {
                     await salesStore.remove(payload.uuid);
+                    if (error.status !== 409) error.message += ' The sale was not saved.';
                     throw error;
                 }
-                await this.makeOffline(record);
-                await this.refresh();
+                try {
+                    await this.makeOffline(record);
+                    await this.refresh();
+                } catch (problem) {
+                    // The first copy is still stored under the same uuid and is sent when the app opens again.
+                    console.error(problem);
+                    throw new Notice('This sale is kept on this device but not confirmed yet. Do not enter it again. Clear the bill, refresh the page and look for it on the Sales page.');
+                }
                 return { sale: record.bill, offline: true, warnings: [] };
             }
         },
@@ -89,7 +102,7 @@ export const useQueue = defineStore('queue', {
                     } catch (error) {
                         if (error instanceof NetworkError || error.status === 401 || error.status === 429) break;
                         // Refused or crashed: keep it, show why, and carry on with the others.
-                        await salesStore.put({ ...record, state: error.status >= 500 ? 'waiting' : 'rejected', error: error.message });
+                        await salesStore.put({ ...record, state: error.status >= 500 ? 'waiting' : 'rejected', error: explain(error) });
                     }
                 }
             } finally {

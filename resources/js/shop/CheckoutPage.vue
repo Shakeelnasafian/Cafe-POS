@@ -9,7 +9,7 @@ import Icon from '../components/Icon.vue';
 import { api } from '../lib/api';
 import { itemsPayload, newUuid, totals, unitPrice } from '../lib/cart';
 import { rs } from '../lib/format';
-import { useAction, whereAmI } from '../lib/ui';
+import { explain, useAction, whereAmI } from '../lib/ui';
 
 const props = defineProps({ lines: Array, menu: Object });
 const emit = defineEmits(['cart', 'placed', 'refresh']);
@@ -77,7 +77,7 @@ async function locate() {
         at = await whereAmI();
     } catch (problem) {
         // The list still works when the phone cannot say where it is.
-        trouble.value = props.menu.areas.length ? 'We could not get your location. Choose your area here, or allow location in the browser and try again.' : problem.message;
+        trouble.value = props.menu.areas.length ? 'We could not get your location. Choose your area here, or allow location in the browser and try again.' : explain(problem);
         if (props.menu.areas.length) byList.value = true;
         finding.value = false;
         return;
@@ -88,7 +88,7 @@ async function locate() {
         nameVillage(at);
     } catch (problem) {
         place.value = null;
-        trouble.value = problem.message;
+        trouble.value = explain(problem);
     } finally {
         finding.value = false;
     }

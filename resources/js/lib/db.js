@@ -8,14 +8,20 @@ const db = openDB('cafe-pos', 1, {
     },
 });
 
+/**
+ * The browser refuses to store Vue's reactive objects ("could not be cloned"), even when one is hidden deep inside
+ * a plain object. Everything is copied to plain data here, so no screen has to remember it. Write only through this file.
+ */
+const plain = (value) => JSON.parse(JSON.stringify(value));
+
 export const kv = {
     get: async (key) => (await db).get('kv', key),
-    set: async (key, value) => (await db).put('kv', value, key),
+    set: async (key, value) => (await db).put('kv', plain(value), key),
 };
 
 export const salesStore = {
     all: async () => (await (await db).getAll('sales')).sort((a, b) => a.queued_at - b.queued_at),
-    put: async (record) => (await db).put('sales', record),
+    put: async (record) => (await db).put('sales', plain(record)),
     remove: async (uuid) => (await db).delete('sales', uuid),
 };
 

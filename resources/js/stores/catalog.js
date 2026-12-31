@@ -19,7 +19,7 @@ export const useCatalog = defineStore('catalog', {
             this.loading = true;
             try {
                 this.data = await api.get('/catalog');
-                await kv.set('catalog', JSON.parse(JSON.stringify(this.data)));
+                await kv.set('catalog', this.data);
                 this.keepPictures();
             } finally {
                 this.loading = false;
