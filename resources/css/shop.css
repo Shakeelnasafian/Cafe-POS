@@ -15,11 +15,14 @@
 
 h2, .sign { font-family: var(--font-sign); }
 html { scroll-behavior: smooth; }
-/* On a phone the menu must not move behind an open sheet. */
-@media (width < 40rem) { html:has(dialog[open]) { overflow: hidden; } }
+/* On a phone the menu must not move behind an open sheet or the full menu. */
+@media (width < 40rem) { html:has(dialog[open], #all-menu) { overflow: hidden; } }
 
 /* The slanted red tab that heads every section of the printed menu. */
 .menu-tab { clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 50%, 100% 100%, 0 100%); }
 .price-tag { clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%); }
+
+/* What the customer pays, on a slip like the printed bill. */
+.slip { background: var(--color-mango-soft); border-radius: 0.75rem 0.75rem 0 0; padding: 1.25rem 1.25rem 1rem; }
 
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }

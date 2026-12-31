@@ -215,4 +215,12 @@ class OnlineOrderTest extends TestCase
         $this->assertFalse(Setting::read('online_enabled'));
         $this->postJson('/api/v1/delivery-areas', ['name' => 'X', 'km' => 1])->assertForbidden();
     }
+
+    public function test_the_cart_and_checkout_have_their_own_address_and_are_not_listed_by_search_engines(): void
+    {
+        $this->withoutVite();
+        $this->get('/')->assertOk()->assertDontSee('noindex');
+        $this->get('/cart')->assertOk()->assertSee('noindex');
+        $this->get('/checkout')->assertOk()->assertSee('noindex');
+    }
 }
