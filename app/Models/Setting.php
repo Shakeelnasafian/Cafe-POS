@@ -23,6 +23,8 @@ class Setting extends Model
         'online_closes' => '02:00',
         // Where the cafe is, as "latitude,longitude". Customers can share their location once this is set.
         'shop_location' => null,
+        // Look up the customer's village on OpenStreetMap. Sends a rounded position only.
+        'find_place_names' => true,
         'delivery_max_km' => 5,
         'delivery_road_extra' => 30,
         'delivery_per_km' => 50,

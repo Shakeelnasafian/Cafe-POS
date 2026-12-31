@@ -14,6 +14,12 @@ return [
     |
     */
 
+    // Free place names from OpenStreetMap. Its rules ask for an agent that names the application.
+    'nominatim' => [
+        'url' => env('NOMINATIM_URL', 'https://nominatim.openstreetmap.org'),
+        'agent' => env('NOMINATIM_AGENT', 'cafe-online-ordering/1.0'),
+    ],
+
     'postmark' => [
         'key' => env('POSTMARK_API_KEY'),
     ],

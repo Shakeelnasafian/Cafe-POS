@@ -28,6 +28,7 @@ class SettingController extends Controller
             'online_opens' => 'sometimes|required|date_format:H:i',
             'online_closes' => 'sometimes|required|date_format:H:i',
             'shop_location' => ['nullable', 'string', 'regex:/^-?\d{1,2}(\.\d+)?, ?-?\d{1,3}(\.\d+)?$/'],
+            'find_place_names' => 'sometimes|required|boolean',
             'delivery_max_km' => 'sometimes|required|numeric|min:0.1|max:100',
             'delivery_road_extra' => 'sometimes|required|integer|min:0|max:100',
             'delivery_per_km' => 'sometimes|required|numeric|min:0|max:9999',

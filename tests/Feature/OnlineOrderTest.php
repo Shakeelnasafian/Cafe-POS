@@ -10,6 +10,8 @@ use App\Models\Sale;
 use App\Models\Setting;
 use App\Services\ReportService;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -222,5 +224,37 @@ class OnlineOrderTest extends TestCase
         $this->get('/')->assertOk()->assertDontSee('noindex');
         $this->get('/cart')->assertOk()->assertSee('noindex');
         $this->get('/checkout')->assertOk()->assertSee('noindex');
+    }
+
+    public function test_the_village_is_looked_up_within_the_rules_of_the_map_service(): void
+    {
+        Setting::write(['shop_location' => '34.000000,71.000000', 'delivery_max_km' => 5]);
+        Http::fake(['nominatim.openstreetmap.org/*' => Http::sequence()
+            ->push(['address' => ['hamlet' => 'Kandi', 'village' => 'Mandani', 'county' => 'Charsadda Tehsil']])
+            ->push(['address' => ['town' => 'Charsadda']])
+            ->push('blocked', 403)]);
+        $name = fn (float $lat, float $lng = 71.0) => $this->postJson('/api/v1/shop/place', compact('lat', 'lng'));
+
+        $name(34.0101234)->assertOk()->assertExactJson(['name' => 'Kandi, Mandani']);
+        // A rounded position, and an agent of our own.
+        Http::assertSent(fn ($r) => $r['lat'] === '34.010' && $r->hasHeader('User-Agent', 'cafe-online-ordering/1.0'));
+        // The same place again comes from our own copy; another place in the same second is not asked for.
+        $name(34.0100001)->assertJson(['name' => 'Kandi, Mandani']);
+        $name(34.02)->assertOk()->assertJson(['name' => null]);
+        Http::assertSentCount(1);
+        Carbon::setTestNow(now()->addSeconds(3));
+        $name(34.02)->assertJson(['name' => 'Charsadda']);
+        // Refused: no error for the customer, and no more requests for an hour.
+        Carbon::setTestNow(now()->addSeconds(3));
+        $name(34.015)->assertOk()->assertJson(['name' => null]);
+        Carbon::setTestNow(now()->addMinutes(5));
+        $name(34.016)->assertOk()->assertJson(['name' => null]);
+        Http::assertSentCount(3);
+        // Never for places we do not deliver to, nor when switched off.
+        $name(35.0)->assertUnprocessable();
+        Cache::flush();
+        Setting::write(['find_place_names' => false]);
+        $name(34.03)->assertOk()->assertJson(['name' => null]);
+        Http::assertSentCount(3);
     }
 }

@@ -46,6 +46,8 @@ cd /opt/watan-cafe && git pull && ./deploy/install.sh     # backs up first, keep
 Customers use `https://your-domain/`; staff use `https://your-domain/staff`. Orders are off until you start them:
 
 1. **Settings:** set the hours, the delivery charge per km and when delivery is free. At the cafe, press *Use this device's location* so distances can be measured (needs https). Replace the delivery areas with real place names and their distance.
+   Customers are asked for their location at checkout, and their village is looked up on OpenStreetMap's free service
+   ([its rules](https://operations.osmfoundation.org/policies/nominatim/): one lookup a second for the whole site, credit shown on the page). Settings has a switch to stop using it.
 2. **Orders:** press *Start taking orders*. Keep this app open on the till; it rings until someone answers.
 
 ## On each device

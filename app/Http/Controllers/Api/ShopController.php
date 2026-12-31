@@ -9,6 +9,7 @@ use App\Models\OnlineOrder;
 use App\Models\Setting;
 use App\Services\OnlineOrderService;
 use App\Support\Delivery;
+use App\Support\PlaceName;
 use Illuminate\Http\Request;
 
 /** The only endpoints open to the public. Return nothing here that a customer should not see. */
@@ -35,6 +36,16 @@ class ShopController extends Controller
         $km = Delivery::kmFromShop($at['lat'], $at['lng']);
 
         return ['km' => $km, 'charge' => Delivery::charge($km, INF), 'small_charge' => Delivery::charge($km, 0)];
+    }
+
+    /** Kept apart from the distance, so a slow map service never holds up the charge. */
+    public function place(Request $request)
+    {
+        $at = $request->validate(['lat' => 'required|numeric|between:-90,90', 'lng' => 'required|numeric|between:-180,180']);
+        // Only near the cafe, so nobody can use this to look up the rest of the world.
+        Delivery::kmFromShop($at['lat'], $at['lng']);
+
+        return ['name' => PlaceName::at($at['lat'], $at['lng'])];
     }
 
     public function order(StoreOrderRequest $request, OnlineOrderService $orders)
