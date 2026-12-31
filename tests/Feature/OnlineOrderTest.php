@@ -202,6 +202,40 @@ class OnlineOrderTest extends TestCase
         $this->getJson('/api/v1/orders')->assertUnauthorized();
     }
 
+    public function test_a_phone_sees_the_orders_it_remembers_and_nothing_private(): void
+    {
+        $first = $this->place()->json('data.token');
+        $second = $this->place()->json('data.token');
+        $this->place();
+        $mine = $this->postJson('/api/v1/shop/orders/mine', ['tokens' => [$first, $second, str_repeat('x', 32)]])->assertOk()
+            ->assertJsonCount(2, 'data')->assertJsonPath('data.0.token', $second)->assertJsonPath('data.1.token', $first);
+        $this->assertStringNotContainsString('03001234567', $mine->getContent());
+        $this->assertStringNotContainsString('House 1', $mine->getContent());
+        $this->postJson('/api/v1/shop/orders/mine', ['tokens' => array_fill(0, 31, $first)])->assertUnprocessable();
+    }
+
+    public function test_an_order_is_found_only_with_its_number_and_phone_number(): void
+    {
+        $token = $this->place()->json('data.token');
+        $number = OnlineOrder::sole()->number();
+        $find = fn ($number, $phone) => $this->postJson('/api/v1/shop/orders/find', compact('number', 'phone'));
+        $found = $find(strtolower($number), '+92 300 1234567')->assertOk()->assertJsonPath('data.token', $token);
+        $this->assertStringNotContainsString('House 1', $found->getContent());
+        $find($number, '0300 7654321')->assertJsonValidationErrors('number');
+        $find('W-9999', '0300 1234567')->assertJsonValidationErrors('number');
+        $find('W', '0300 1234567')->assertJsonValidationErrors('number');
+    }
+
+    public function test_order_numbers_cannot_be_guessed_for_a_known_phone_number(): void
+    {
+        $this->place();
+        foreach (range(1, 20) as $i) {
+            // From a new address each time.
+            $this->withServerVariables(['REMOTE_ADDR' => "10.0.0.$i"])->postJson('/api/v1/shop/orders/find', ['number' => (string) (100 + $i), 'phone' => '0300 1234567'])->assertUnprocessable();
+        }
+        $this->withServerVariables(['REMOTE_ADDR' => '10.0.1.1'])->postJson('/api/v1/shop/orders/find', ['number' => '1', 'phone' => '+923001234567'])->assertTooManyRequests();
+    }
+
     public function test_who_can_handle_orders(): void
     {
         $this->place();
@@ -224,6 +258,7 @@ class OnlineOrderTest extends TestCase
         $this->get('/')->assertOk()->assertDontSee('noindex');
         $this->get('/cart')->assertOk()->assertSee('noindex');
         $this->get('/checkout')->assertOk()->assertSee('noindex');
+        $this->get('/orders')->assertOk()->assertSee('noindex');
     }
 
     public function test_the_village_is_looked_up_within_the_rules_of_the_map_service(): void

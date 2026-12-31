@@ -9,8 +9,10 @@ use App\Models\OnlineOrder;
 use App\Models\Setting;
 use App\Services\OnlineOrderService;
 use App\Support\Delivery;
+use App\Support\Mobile;
 use App\Support\PlaceName;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 
 /** The only endpoints open to the public. Return nothing here that a customer should not see. */
 class ShopController extends Controller
@@ -58,10 +60,35 @@ class ShopController extends Controller
     /** Anyone with the link can open this, so it leaves out the phone number and address. */
     public function track(OnlineOrder $order)
     {
-        return ['data' => [
-            ...$order->only('token', 'status', 'type', 'area', 'subtotal', 'delivery_charge', 'total', 'reject_reason', 'created_at'),
+        return ['data' => self::forCustomer($order)];
+    }
+
+    /** The orders a phone remembers, newest first. Orders that no longer exist are left out. */
+    public function mine(Request $request)
+    {
+        $tokens = $request->validate(['tokens' => 'required|array|max:30', 'tokens.*' => 'string|size:32'])['tokens'];
+
+        return ['data' => OnlineOrder::whereIn('token', $tokens)->latest('id')->get()->map(self::forCustomer(...))];
+    }
+
+    /** For an order made on another phone. Needs both the number of the order and the phone number it was made with. */
+    public function find(Request $request)
+    {
+        $data = $request->validate(['number' => 'required|string|max:20', 'phone' => 'required|string|max:20']);
+        $order = OnlineOrder::where('id', (int) preg_replace('/\D/', '', $data['number']))->where('customer_phone', Mobile::normalize($data['phone']))->first();
+        if (! $order) {
+            throw ValidationException::withMessages(['number' => 'We found no order with this order number and mobile number. Check both and try again.']);
+        }
+
+        return $this->track($order);
+    }
+
+    private static function forCustomer(OnlineOrder $order): array
+    {
+        return [
+            ...$order->only('token', 'status', 'type', 'area', 'subtotal', 'delivery_charge', 'total', 'reject_reason', 'created_at', 'accepted_at', 'sent_at', 'finished_at'),
             'number' => $order->number(),
             'items' => array_map(fn ($i) => array_intersect_key($i, array_flip(['name', 'quantity', 'line_total', 'extras', 'contents'])), $order->items),
-        ]];
+        ];
     }
 }

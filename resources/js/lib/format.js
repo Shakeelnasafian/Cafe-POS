@@ -10,6 +10,7 @@ export const amount = (n) => (Number.isInteger(Math.round(n * 100) / 100) ? whol
 export const rs = (n) => (n < 0 ? '-' : '') + 'Rs ' + amount(Math.abs(n ?? 0));
 export const number = (n) => small.format(n ?? 0);
 export const dateTime = (v) => (v ? new Date(v).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true, timeZone: SHOP_ZONE }) : '');
+export const clockTime = (v) => new Date(v).toLocaleString('en-GB', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: SHOP_ZONE });
 export const date = (v) => (v ? new Date(v.length === 10 ? v + 'T00:00' : v).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
 export const isoDate = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 export const words = (s) => (s ? s[0].toUpperCase() + s.slice(1).replaceAll('_', ' ') : '');
