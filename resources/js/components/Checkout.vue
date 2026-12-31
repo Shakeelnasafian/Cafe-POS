@@ -1,8 +1,8 @@
 <script setup>
-import { computed, reactive } from 'vue';
+import { computed, reactive, ref } from 'vue';
 import { totals } from '../lib/cart';
 import { ORDER_TYPES, PAYMENTS, rs } from '../lib/format';
-import { toast, useAction } from '../lib/ui';
+import { explain, toast, useAction } from '../lib/ui';
 import { useCatalog } from '../stores/catalog';
 import { useQueue } from '../stores/queue';
 import Field from './Field.vue';
@@ -18,11 +18,14 @@ const quick = computed(() => [...new Set([100, 500, 1000, 5000].map((n) => Math.
 const change = computed(() => (form.payment_method === 'cash' && form.amount_received ? form.amount_received - sum.value.total : 0));
 
 const { busy, run } = useAction();
+// Stays in this window until the next try, because the cashier must act on it.
+const problem = ref('');
 const pay = () => run(async () => {
+    problem.value = '';
     try {
         emit('done', await queue.submit(props.lines, form));
     } catch (error) {
-        if (error.status !== 409) throw error;
+        if (error.status !== 409) return (problem.value = explain(error));
         await catalog.refresh();
         emit('repriced');
         toast('Menu prices changed. The bill is updated; tell the customer the new total.', 'bad');
@@ -58,6 +61,6 @@ const pay = () => run(async () => {
                 <p v-if="change < 0" class="font-semibold text-chilli">{{ rs(-change) }} short of the total.</p>
             </dl>
         </form>
-        <template #footer><button form="checkout" class="btn btn-main min-h-14 w-full text-lg" :disabled="busy || change < 0">{{ busy ? 'Saving' : `Complete sale, ${rs(sum.total)}` }}</button></template>
+        <template #footer><p v-if="problem" class="max-h-[30dvh] w-full overflow-y-auto rounded-lg bg-chilli-soft p-3 font-semibold whitespace-pre-line text-chilli" role="alert">{{ problem }}</p><button form="checkout" class="btn btn-main min-h-14 w-full text-lg" :disabled="busy || change < 0">{{ busy ? 'Saving' : `Complete sale, ${rs(sum.total)}` }}</button></template>
     </Modal>
 </template>

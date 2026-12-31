@@ -3,9 +3,10 @@ import { onMounted, onUnmounted, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import AppShell from './components/AppShell.vue';
 import BillPaper from './components/BillPaper.vue';
+import Toasts from './components/Toasts.vue';
 import { whenReachChanges, whenSessionExpires } from './lib/api';
 import { printing } from './lib/print';
-import { toast, toasts } from './lib/ui';
+import { toast } from './lib/ui';
 import { useAuth } from './stores/auth';
 import { useCatalog } from './stores/catalog';
 import { useOrders } from './stores/orders';
@@ -67,9 +68,7 @@ watch(() => queue.justSynced, (n) => {
     <AppShell v-if="auth.user && $route.path !== '/login'"><RouterView :key="$route.path" /></AppShell>
     <RouterView v-else />
 
-    <div class="pointer-events-none fixed inset-x-0 bottom-20 z-50 flex flex-col items-center gap-2 px-4 lg:bottom-6" role="status" aria-live="polite">
-        <p v-for="t in toasts" :key="t.id" class="max-w-md rounded-lg px-4 py-3 font-semibold text-white shadow-lg" :class="t.kind === 'bad' ? 'bg-chilli' : 'bg-leaf-deep'">{{ t.message }}</p>
-    </div>
+    <Toasts class="inset-x-0 top-auto bottom-20 lg:bottom-6" />
 
     <div id="print-area"><BillPaper v-if="printing" :sale="printing.sale" :paper="printing.paper" /></div>
 </template>

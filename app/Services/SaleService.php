@@ -272,7 +272,7 @@ class SaleService
         foreach ($ingredients as $id => $needed) {
             $item = $locked[$id];
             if ($item->stock < $needed) {
-                $this->warnings[] = "{$item->name}: needs ".Units::format($needed, $item->unit).', '.Units::format($item->stock, $item->unit).' on record';
+                $this->warnings[] = "{$item->name}: needs ".Units::format($needed, $item->unit).', record shows '.Units::format($item->stock, $item->unit);
             }
         }
         if ($this->warnings && ! $agreed && Setting::read('block_short_stock')) {

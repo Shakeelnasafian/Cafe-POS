@@ -51,8 +51,11 @@ export const useQueue = defineStore('queue', {
                 // Refused with a reason the cashier can fix. Anything else is kept on the device.
                 if ([403, 409, 422].includes(error.status)) {
                     await salesStore.remove(payload.uuid);
-                    if (error.status !== 409) error.message += ' The sale was not saved.';
-                    throw error;
+                    if (error.status === 409) throw error;
+                    const short = error.body?.errors?.stock;
+                    throw new Notice(short
+                        ? `This sale was NOT saved: the stock record is too low. If you do have these, update the count on the Inventory page or ask the manager to. Then press Complete sale again.\n${short.map((item) => `• ${item}`).join('\n')}`
+                        : `${error.message} The sale was not saved.`);
                 }
                 try {
                     await this.makeOffline(record);
