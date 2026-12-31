@@ -106,7 +106,7 @@ class ProductController extends Controller
         return [
             ...$product->only('id', 'name', 'description', 'category_id', 'is_available'),
             'category' => $product->category->name,
-            'image' => CatalogController::image($product->image_path),
+            'image' => CatalogController::image($product->image_path, $product->name),
             'extras' => $product->extras->pluck('id'),
             'variants' => $product->variants->map(fn ($v) => [
                 ...$v->only('id', 'name', 'price', 'purchase_price', 'recipe_is_estimate'),

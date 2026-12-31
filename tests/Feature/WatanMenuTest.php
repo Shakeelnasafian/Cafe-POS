@@ -54,6 +54,17 @@ class WatanMenuTest extends TestCase
         $this->assertSame($count, Product::count());
     }
 
+    public function test_every_pizza_has_a_photo_until_the_owner_adds_one(): void
+    {
+        $image = fn (string $name) => collect($this->getJson('/api/v1/shop')->assertOk()->json('products'))->firstWhere('name', $name)['image'];
+        foreach (Product::whereRelation('category', 'name', 'Pizza')->pluck('name') as $name) {
+            $this->assertStringStartsWith('/photos/', (string) $image($name), $name);
+        }
+        $this->assertNull($image('Zinger Burger'));
+        Product::where('name', 'Fajita Pizza')->sole()->update(['image_path' => 'menu/own.webp']);
+        $this->assertStringEndsWith('/storage/menu/own.webp', $image('Fajita Pizza'));
+    }
+
     public function test_the_chosen_flavour_is_what_leaves_the_stock(): void
     {
         $this->actAs('cashier');

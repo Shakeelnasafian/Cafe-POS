@@ -8,6 +8,7 @@ use App\Models\Deal;
 use App\Models\Product;
 use App\Models\Setting;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 /** Everything a till needs to sell, in one response it can keep for offline use. Never includes costs. */
 class CatalogController extends Controller
@@ -27,7 +28,7 @@ class CatalogController extends Controller
         return [
             'categories' => Category::orderBy('sort')->orderBy('name')->get(['id', 'name']),
             'products' => $products->map(fn ($p) => [
-                'id' => $p->id, 'category_id' => $p->category_id, 'name' => $p->name, 'description' => $p->description, 'image' => self::image($p->image_path),
+                'id' => $p->id, 'category_id' => $p->category_id, 'name' => $p->name, 'description' => $p->description, 'image' => self::image($p->image_path, $p->name),
                 'variants' => $p->variants->map->only('id', 'name', 'price'),
                 'extras' => $p->extras->where('is_available', true)->values()->map->only('id', 'name', 'price', 'for_size'),
             ]),
@@ -42,8 +43,14 @@ class CatalogController extends Controller
         ];
     }
 
-    public static function image(?string $path): ?string
+    /** The owner's own picture, or else the photo that comes with the app for a dish of this name. */
+    public static function image(?string $path, string $name = ''): ?string
     {
-        return $path ? Storage::disk('public')->url($path) : null;
+        if ($path) {
+            return Storage::disk('public')->url($path);
+        }
+        $photo = 'photos/'.Str::slug($name).'.webp';
+
+        return $name !== '' && is_file(public_path($photo)) ? '/'.$photo.'?v='.filemtime(public_path($photo)) : null;
     }
 }
