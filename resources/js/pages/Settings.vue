@@ -11,12 +11,18 @@ import { useCatalog } from '../stores/catalog';
 
 const auth = useAuth();
 const form = reactive({});
-const page = useLoad(async () => Object.assign(form, (await api.get('/settings')).data));
+const alerts = ref({});
+const show = ({ data, alerts: state }) => {
+    alerts.value = state;
+    return Object.assign(form, data, { brevo_key: '' });
+};
+const page = useLoad(async () => show(await api.get('/settings')));
 const { busy, run } = useAction();
 const save = () => run(async () => {
-    Object.assign(form, (await api.put('/settings', form)).data);
+    show(await api.put('/settings', form));
     await useCatalog().refresh();
 }, 'Settings saved');
+const testAlert = () => run(() => api.post('/settings/test-alert'), 'Test email sent. Look in your inbox, and in spam too.');
 const areas = useLoad(() => (auth.can('areas.manage') ? api.get('/delivery-areas') : { data: [] }));
 const area = ref(null);
 const saveArea = () => run(async () => {
@@ -52,6 +58,15 @@ const hours = Object.fromEntries(Array.from({ length: 13 }, (_, h) => [h, h === 
             <h2 class="border-t border-line pt-4">Online orders</h2>
             <p class="text-soft">Turn online orders on or off from the Orders page.</p>
             <div class="grid grid-cols-2 gap-4"><Field v-model="form.online_opens" label="Open from" type="time" required /><Field v-model="form.online_closes" label="Until" type="time" required /></div>
+            <h2 class="border-t border-line pt-4">WhatsApp and email</h2>
+            <Field v-model="form.whatsapp_number" label="WhatsApp number for orders" type="tel" maxlength="20" placeholder="0300 1234567" hint="Customers get a button that sends their order to this number. Leave empty to hide the button." />
+            <Field v-model="form.alert_email" label="Email new orders to" type="email" maxlength="150" hint="Leave empty to stop the emails." />
+            <template v-if="auth.can('users.manage')">
+                <Field v-model="form.brevo_key" label="Brevo API key" type="password" maxlength="255" autocomplete="new-password" :placeholder="alerts.has_key ? 'Saved. Paste a new key to replace it.' : ''" hint="From Brevo: Settings, then SMTP & API, then API keys. It is stored encrypted and never shown again." />
+                <Field v-model="form.alert_from" label="Emails come from" type="email" maxlength="150" :placeholder="alerts.sender" hint="Brevo must have this address or its domain verified." />
+            </template>
+            <p v-if="alerts.problem" class="rounded-lg bg-chilli-soft p-3" role="alert"><strong>The last order email was not sent.</strong> {{ alerts.problem }}</p>
+            <div v-if="alerts.has_key"><button type="button" class="btn btn-small" :disabled="busy" @click="testAlert">Send a test email</button><p class="mt-1 text-sm text-soft">Save your changes first.</p></div>
             <h2 class="border-t border-line pt-4">Delivery charges</h2>
             <div>
                 <Field v-model="form.shop_location" label="Where the cafe is" placeholder="34.012345, 71.123456" hint="Stand in the cafe with your phone and press the button, or copy the two numbers from Google Maps. Until this is set, customers choose from the areas below." />

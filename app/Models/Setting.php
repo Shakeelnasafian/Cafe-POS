@@ -3,8 +3,10 @@
 namespace App\Models;
 
 use Carbon\CarbonInterface;
+use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Crypt;
 
 class Setting extends Model
 {
@@ -32,7 +34,16 @@ class Setting extends Model
         'free_delivery_from' => 0,
         'night_starts' => '18:00',
         'night_ends' => '06:00',
+        // Customers can send their order to this number on WhatsApp.
+        'whatsapp_number' => null,
+        // New online orders are emailed here once there is also a Brevo key.
+        'alert_email' => null,
+        'alert_from' => null,
+        'brevo_key' => null,
     ];
+
+    /** Encrypted in the database and left out of values(), which pages and tills receive. */
+    private const SECRET = ['brevo_key'];
 
     public $timestamps = false;
 
@@ -49,7 +60,23 @@ class Setting extends Model
     /** @return array<string, mixed> */
     public static function values(): array
     {
-        return Cache::rememberForever('settings', fn () => static::all()->pluck('value', 'key')->all()) + self::DEFAULTS;
+        return array_diff_key(self::stored(), array_flip(self::SECRET)) + array_diff_key(self::DEFAULTS, array_flip(self::SECRET));
+    }
+
+    /** @return array<string, mixed> */
+    private static function stored(): array
+    {
+        return Cache::rememberForever('settings', fn () => static::all()->pluck('value', 'key')->all());
+    }
+
+    public static function secret(string $key): ?string
+    {
+        try {
+            return ($value = self::stored()[$key] ?? null) ? Crypt::decryptString($value) : null;
+        } catch (DecryptException) {
+            // Restored on a server with another APP_KEY: it has to be entered again.
+            return null;
+        }
     }
 
     public static function read(string $key): mixed
@@ -60,6 +87,9 @@ class Setting extends Model
     public static function write(array $values): void
     {
         foreach (array_intersect_key($values, self::DEFAULTS) as $key => $value) {
+            if (in_array($key, self::SECRET, true) && $value !== null) {
+                $value = Crypt::encryptString($value);
+            }
             static::updateOrCreate(['key' => $key], ['value' => $value]);
         }
         Cache::forget('settings');

@@ -22,7 +22,7 @@ class ShopController extends Controller
         return CatalogController::menu() + [
             'areas' => DeliveryArea::where('is_active', true)->orderBy('km')->orderBy('name')->get()->map(fn ($a) => ['id' => $a->id, 'name' => $a->name, 'charge' => $a->charge(INF), 'small_charge' => $a->charge(0)]),
             'shop' => [
-                'name' => $s['business_name'], 'phone' => $s['business_phone'], 'address' => $s['business_address'],
+                'name' => $s['business_name'], 'phone' => $s['business_phone'], 'whatsapp' => $s['whatsapp_number'], 'address' => $s['business_address'],
                 'open' => OnlineOrderService::isOpen(), 'enabled' => (bool) $s['online_enabled'], 'opens' => $s['online_opens'], 'closes' => $s['online_closes'],
                 'free_from' => (float) $s['free_delivery_from'], 'can_locate' => (bool) $s['shop_location'], 'night' => Setting::isBetween('night_starts', 'night_ends'),
             ],
