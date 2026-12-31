@@ -25,6 +25,8 @@ const [url, shots] = process.argv.slice(2);
     const button = (page, name) => page.getByRole('button', { name });
     try {
         const customer = await open({ width: 360, height: 740 }, { geolocation: { latitude: 34.02, longitude: 71, accuracy: 20 }, permissions: ['geolocation'] });
+        // The map service itself is not part of this test.
+        await customer.route('**/shop/place', (r) => r.fulfill({ json: { name: 'Mandani, Charsadda' } }));
         await customer.goto(url);
         await button(customer, /^Deal 8/).waitFor();
         await shot(customer, 'shop-top');
@@ -57,6 +59,9 @@ const [url, shots] = process.argv.slice(2);
         await button(customer, /One less Fajita/).click();
         await button(customer, /Go to checkout.*3,600/).click();
         assert.equal(new URL(customer.url()).pathname, '/checkout');
+        // The location is asked for without pressing anything, and gives the charge and the village.
+        await customer.getByText('2.9 km from the cafe').waitFor();
+        assert.equal(await customer.getByLabel('Village or town').inputValue(), 'Mandani, Charsadda');
         // The back button returns to the cart, and a missing detail is named instead of a dead button.
         await customer.goBack();
         await button(customer, /Go to checkout/).click();
@@ -67,9 +72,8 @@ const [url, shots] = process.argv.slice(2);
         await shot(customer, 'shop-missing');
         await customer.getByLabel('Name', { exact: true }).fill('Test Customer');
         await customer.getByLabel('Mobile number').fill('+92 300 1234567');
-        await button(customer, 'Use my location').click();
         await customer.getByText('2.9 km from the cafe').waitFor();
-        await customer.getByLabel('Full address').fill('House 5, Shakoor Road');
+        await customer.getByLabel('House and street').fill('House 5, Shakoor Road');
         await customer.getByLabel(/^Nearest landmark/).fill('the mosque');
         await shot(customer, 'shop-details');
         // The order arrives but the answer is lost; pressing again must not order twice.
@@ -96,7 +100,7 @@ const [url, shots] = process.argv.slice(2);
         await staff.getByText(/1 Chicken Tikka Pizza \(Small\)/).waitFor();
         await staff.getByText('1 new online order').click();
         await button(staff, 'Accept').waitFor();
-        await staff.getByText('House 5, Shakoor Road, near the mosque').waitFor();
+        await staff.getByText('House 5, Shakoor Road, Mandani, Charsadda, near the mosque').waitFor();
         await shot(staff, 'staff-orders');
         await button(staff, 'Accept').click();
         assert.match(await staff.locator('a', { hasText: 'Map' }).getAttribute('href'), /destination=34.02,71$/);
@@ -122,6 +126,10 @@ const [url, shots] = process.argv.slice(2);
         await desktop.getByRole('link', { name: 'Cart, 1 item' }).click();
         await shot(desktop, 'shop-desktop-cart');
         await button(desktop, 'Go to checkout').click();
+        // This browser does not share its location, so the list opens and says why.
+        await desktop.getByText(/We could not get your location/).waitFor();
+        await desktop.getByLabel('Area').selectOption({ label: '3 km (Rs 150)' });
+        await desktop.getByText('Rs 500').first().waitFor();
         await shot(desktop, 'shop-desktop-checkout');
         await button(desktop, 'Back to cart').click();
         await button(desktop, /^Remove/).click();

@@ -1,5 +1,9 @@
+<script>
+// Kept while the page is open, so going back to the cart does not ask again.
+let located = null;
+</script>
 <script setup>
-import { computed, nextTick, reactive, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue';
 import Field from '../components/Field.vue';
 import Icon from '../components/Icon.vue';
 import { api } from '../lib/api';
@@ -18,10 +22,18 @@ const saved = (() => {
         return {};
     }
 })();
-const form = reactive({ type: 'delivery', customer_name: '', customer_phone: '', address: '', landmark: '', delivery_area_id: null, ...saved, note: '' });
+const form = reactive({ type: 'delivery', customer_name: '', customer_phone: '', address: '', village: '', found_village: '', landmark: '', delivery_area_id: null, ...saved, note: '' });
+// Saved while typing, so going back to the cart loses nothing.
+watch(form, ({ note, ...details }) => localStorage.setItem('shop-details', JSON.stringify(details)));
+// A village we found belongs to that location only, not to the next order or to an area from the list.
+function forgetVillage() {
+    if (form.village === form.found_village) form.village = '';
+    form.found_village = '';
+}
+if (!(located?.until > Date.now())) forgetVillage();
 const shop = computed(() => props.menu.shop);
 // Sharing the location is the usual way; the list is for phones that cannot or people who prefer not to.
-const place = ref(null);
+const place = ref(located?.until > Date.now() ? located.place : null);
 const byList = ref(!shop.value.can_locate);
 const canDeliver = computed(() => shop.value.can_locate || props.menu.areas.length > 0);
 const area = computed(() => (byList.value ? props.menu.areas.find((a) => a.id === form.delivery_area_id) : place.value));
@@ -44,24 +56,64 @@ const missing = computed(() => ({
     customer_name: !form.customer_name.trim() && 'Enter your name.',
     // The server accepts the same ways of writing a number.
     customer_phone: !/^(0092|92|0)?3\d{9}$/.test(form.customer_phone.replace(/\D/g, '')) && 'Enter a mobile number, such as 0300 1234567.',
-    area: delivery.value && !area.value && (byList.value ? 'Choose your area.' : 'Press "Use my location" so we can work out the delivery charge.'),
+    area: delivery.value && !area.value && (byList.value ? 'Choose your area.' : finding.value ? 'Wait until we have your location, or choose your area from the list.' : 'Press "Use my location" so we can work out the delivery charge.'),
     address: delivery.value && !form.address.trim() && 'Enter your address so the rider can find you.',
 }));
 const error = (key) => (tried.value && missing.value[key]) || undefined;
 
 const { busy, run } = useAction();
 defineExpose({ busy });
-const locate = () => run(async () => {
+
+// Asked for as soon as delivery is chosen, so most customers only press Allow. Its own state, because
+// waiting for the phone must not stop anyone from filling in the form or going back.
+const finding = ref(false);
+const trouble = ref('');
+async function locate() {
+    if (finding.value) return;
+    finding.value = true;
+    trouble.value = '';
     let at;
     try {
         at = await whereAmI();
     } catch (problem) {
         // The list still works when the phone cannot say where it is.
+        trouble.value = props.menu.areas.length ? 'We could not get your location. Choose your area here, or allow location in the browser and try again.' : problem.message;
         if (props.menu.areas.length) byList.value = true;
-        throw problem;
+        finding.value = false;
+        return;
     }
-    place.value = { ...at, ...(await api.post('/shop/distance', at)) };
-});
+    try {
+        place.value = { ...at, ...(await api.post('/shop/distance', at)) };
+        located = { place: place.value, until: Date.now() + 10 * 60000 };
+        nameVillage(at);
+    } catch (problem) {
+        place.value = null;
+        trouble.value = problem.message;
+    } finally {
+        finding.value = false;
+    }
+}
+async function nameVillage(at) {
+    const { name } = await api.post('/shop/place', at).catch(() => ({}));
+    if (byList.value) return;
+    forgetVillage();
+    // Never replace what the customer typed.
+    if (!name || form.village) return;
+    form.village = form.found_village = name;
+}
+const askFirst = () => delivery.value && !byList.value && !place.value && locate();
+onMounted(askFirst);
+watch(delivery, askFirst);
+function useList() {
+    byList.value = true;
+    trouble.value = '';
+    forgetVillage();
+}
+function useLocation() {
+    byList.value = false;
+    trouble.value = '';
+    askFirst();
+}
 let attempt = {};
 const page = ref(null);
 async function submit() {
@@ -76,11 +128,10 @@ async function submit() {
     send();
 }
 const send = () => run(async () => {
-    const { note, ...details } = form;
-    localStorage.setItem('shop-details', JSON.stringify(details));
-    const { landmark, ...rest } = form;
+    const { landmark, village, found_village, ...rest } = form;
     const where = byList.value ? {} : { lat: place.value?.lat, lng: place.value?.lng, delivery_area_id: null };
-    const address = [form.address.trim(), landmark.trim() && `near ${landmark.trim().replace(/^near\s+/i, '')}`].filter(Boolean).join(', ');
+    const street = form.address.trim();
+    const address = [street, !street.toLowerCase().includes(village.trim().toLowerCase()) && village.trim(), landmark.trim() && `near ${landmark.trim().replace(/^near\s+/i, '')}`].filter(Boolean).join(', ');
     const body = { ...rest, address, ...(delivery.value && where), expected_total: food.value + charge.value, items: itemsPayload(props.lines) };
     // Pressing the button again after a lost connection must not order twice, so the same order keeps its id.
     const same = JSON.stringify(body);
@@ -119,17 +170,24 @@ const label = computed(() => (busy.value ? 'Please wait' : 'Place order'));
                     <h3 class="sign text-xl font-bold">Delivery address</h3>
                     <div class="mt-2 space-y-4">
                         <div v-if="!byList">
-                            <div v-if="place" class="flex items-center justify-between gap-3 rounded-lg bg-mango-soft p-3"><span class="flex items-center gap-3"><Icon name="pin" /><span><strong>{{ place.km }} km from the cafe</strong><span class="block text-sm">Delivery {{ charge ? rs(charge) : 'is free' }}</span></span></span><button type="button" class="btn btn-small" :disabled="busy" @click="locate">Update</button></div>
-                            <button v-else type="button" class="btn min-h-14 w-full !border-mango !bg-mango text-lg" :data-missing="error('area')" :disabled="busy" @click="locate"><Icon name="pin" />{{ busy ? 'Finding you' : 'Use my location' }}</button>
-                            <p v-if="error('area')" class="mt-1 text-sm font-semibold text-chilli">{{ error('area') }}</p>
-                            <p class="mt-1 text-sm text-soft">Press this at the delivery address. We use it only for the charge and to guide the rider.</p>
-                            <button v-if="menu.areas.length" type="button" class="min-h-11 font-semibold underline" @click="byList = true">Choose my area from a list instead</button>
+                            <div v-if="place" class="flex items-center justify-between gap-3 rounded-lg bg-mango-soft p-3"><span class="flex items-center gap-3"><Icon name="pin" /><span><strong>{{ place.km }} km from the cafe</strong><span class="block text-sm">Delivery {{ charge ? rs(charge) : 'is free' }}</span></span></span><button type="button" class="btn btn-small" :disabled="busy || finding" @click="locate">{{ finding ? 'Finding you' : 'Update' }}</button></div>
+                            <p v-else-if="finding" class="flex min-h-14 items-center gap-3 rounded-lg bg-mango-soft p-3" role="status" :data-missing="error('area')" tabindex="-1"><Icon name="pin" /><span><strong>Finding you</strong><span class="block text-sm">If your phone asks, press Allow. We then work out the delivery charge.</span></span></p>
+                            <button v-else type="button" class="btn min-h-14 w-full !border-mango !bg-mango text-lg" :data-missing="error('area')" :disabled="busy" @click="locate"><Icon name="pin" />Use my location</button>
+                            <p v-if="trouble" class="mt-2 font-semibold text-chilli" role="alert">{{ trouble }}</p>
+                            <p v-if="error('area') && !trouble" class="mt-1 text-sm font-semibold text-chilli">{{ error('area') }}</p>
+                            <p class="mt-1 text-sm text-soft">For an order to another place, choose the area from the list. We use your location only for the charge and to guide the rider. A rounded position goes to OpenStreetMap to find the village name.</p>
+                            <button v-if="menu.areas.length" type="button" class="min-h-11 font-semibold underline" @click="useList">Choose my area from a list instead</button>
                         </div>
                         <div v-else>
+                            <p v-if="trouble" class="mb-3 rounded-lg bg-mango-soft p-3" role="alert">{{ trouble }}</p>
                             <Field v-model="form.delivery_area_id" label="Area" :options="areaOptions" required :error="error('area')" />
-                            <button v-if="shop.can_locate" type="button" class="min-h-11 font-semibold underline" @click="byList = false">Use my location instead</button>
+                            <button v-if="shop.can_locate" type="button" class="min-h-11 font-semibold underline" @click="useLocation">Use my location instead</button>
                         </div>
-                        <Field v-model="form.address" type="textarea" label="Full address" maxlength="280" autocomplete="street-address" placeholder="House number, street, village or mohalla" required :error="error('address')" />
+                        <Field v-model="form.address" type="textarea" label="House and street" maxlength="230" autocomplete="street-address" placeholder="House number, street or mohalla" required :error="error('address')" />
+                        <div>
+                            <Field v-model="form.village" label="Village or town" maxlength="80" />
+                            <p v-if="form.village && form.village === form.found_village" class="mt-1 text-sm text-soft">Found from your location. Change it if it is wrong. Map data © <a class="underline" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a></p>
+                        </div>
                         <Field v-model="form.landmark" label="Nearest landmark (optional)" maxlength="100" placeholder="Near the mosque, school or shop" />
                     </div>
                 </section>
@@ -143,7 +201,7 @@ const label = computed(() => (busy.value ? 'Please wait' : 'Place order'));
                 <ul class="mt-1"><li v-for="l in lines" :key="l.key" class="flex justify-between gap-3 py-1"><span>{{ l.quantity }}x {{ l.name }}<span v-if="l.contents || l.extras.length" class="block text-sm text-soft">{{ l.contents ? l.contents.map((c) => `${c.quantity} ${c.name}`).join(', ') : `With ${l.extras.map((e) => `${e.quantity > 1 ? `${e.quantity} ` : ''}${e.name}`).join(', ')}` }}</span></span><span class="whitespace-nowrap">{{ rs(unitPrice(l) * l.quantity) }}</span></li></ul>
                 <dl class="mt-2 border-t border-dashed border-ink/30 pt-3">
                     <div class="flex justify-between"><dt>Food</dt><dd>{{ rs(food) }}</dd></div>
-                    <div v-if="delivery" class="flex justify-between"><dt>Delivery</dt><dd>{{ !area ? (byList ? 'Choose your area' : 'Needs your location') : charge ? rs(charge) : 'Free' }}</dd></div>
+                    <div v-if="delivery" class="flex justify-between"><dt>Delivery</dt><dd>{{ !area ? (byList ? 'Choose your area' : finding ? 'Finding you' : 'Needs your location') : charge ? rs(charge) : 'Free' }}</dd></div>
                     <div class="mt-1 flex justify-between text-2xl font-bold"><dt>Total</dt><dd>{{ rs(food + charge) }}</dd></div>
                 </dl>
                 <p v-if="short" class="mt-3 font-semibold">Add {{ rs(short) }} more food and delivery is free.</p>

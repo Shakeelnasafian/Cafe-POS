@@ -12,6 +12,7 @@ Route::prefix('v1')->group(function () {
     Route::get('shop', [Api\ShopController::class, 'show'])->middleware('throttle:shop');
     Route::get('shop/orders/{order:token}', [Api\ShopController::class, 'track'])->middleware('throttle:shop');
     Route::post('shop/distance', [Api\ShopController::class, 'distance'])->middleware('throttle:shop');
+    Route::post('shop/place', [Api\ShopController::class, 'place'])->middleware('throttle:shop');
     Route::post('shop/orders', [Api\ShopController::class, 'order'])->middleware('throttle:orders');
 
     Route::middleware(['auth:sanctum', SaveOnce::class])->group(function () {
