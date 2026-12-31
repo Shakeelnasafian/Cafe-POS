@@ -2,6 +2,7 @@
 
 use App\Models\User;
 use App\Services\BackupService;
+use App\Services\OrderAlerts;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
 
@@ -18,5 +19,6 @@ Artisan::command('app:admin {username} {--name=Owner}', function () {
     $this->info('Admin saved. You can sign in now.');
 })->purpose('Create an admin, or reset one who is locked out');
 
+Schedule::call(fn () => app(OrderAlerts::class)->sendWaiting())->name('order-alerts')->everyMinute()->withoutOverlapping(10);
 Schedule::command('backup:run')->dailyAt('05:30');
 Schedule::command('sanctum:prune-expired --hours=24')->daily();

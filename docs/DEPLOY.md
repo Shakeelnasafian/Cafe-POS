@@ -50,6 +50,16 @@ Customers use `https://your-domain/`; staff use `https://your-domain/staff`. Ord
    ([its rules](https://operations.osmfoundation.org/policies/nominatim/): one lookup a second for the whole site, credit shown on the page). Settings has a switch to stop using it.
 2. **Orders:** press *Start taking orders*. Keep this app open on the till; it rings until someone answers.
 
+## WhatsApp and order emails
+
+- **WhatsApp:** enter the cafe's mobile number in **Settings**. Customers then see *Send on WhatsApp* after ordering. It is a plain link, so it needs no account.
+- **Emails:** the `scheduler` container sends each new online order through [Brevo](https://www.brevo.com/) within about a minute. It is apart from
+  ordering, so a Brevo fault never stops an order; it retries for two hours and Settings shows the reason.
+  1. In Brevo, open **Settings > Senders, Domains, IPs > Domains**, add the domain and put the DNS records it shows (Brevo code, DKIM) at the domain's DNS provider.
+     A domain whose DMARC policy is `reject` loses every email until DKIM is authenticated.
+  2. Create an API key, and enter it in the app's **Settings** as an admin, with the address that gets the emails. Save, then press *Send a test email*.
+  3. If Brevo blocks unknown IP addresses, allow the server's address in **Settings > Security > Authorized IPs**.
+
 ## On each device
 
 Open `https://your-domain/staff` in Chrome, sign in once with internet, then menu > *Add to Home screen* (Android) or *Install* (desktop).

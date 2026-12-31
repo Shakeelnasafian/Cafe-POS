@@ -20,6 +20,9 @@ return [
         'agent' => env('NOMINATIM_AGENT', 'cafe-online-ordering/1.0'),
     ],
 
+    // Sends the new order emails. The key is entered in Settings.
+    'brevo' => ['url' => env('BREVO_URL', 'https://api.brevo.com')],
+
     'postmark' => [
         'key' => env('POSTMARK_API_KEY'),
     ],

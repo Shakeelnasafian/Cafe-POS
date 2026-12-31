@@ -5,17 +5,25 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\ActivityLog;
 use App\Models\Setting;
+use App\Services\OrderAlerts;
+use App\Support\Mobile;
 use Illuminate\Http\Request;
+use RuntimeException;
 
 class SettingController extends Controller
 {
     public function show()
     {
-        return ['data' => Setting::values()];
+        return ['data' => Setting::values(), 'alerts' => [
+            'has_key' => filled(Setting::secret('brevo_key')), 'sender' => OrderAlerts::sender(), 'problem' => OrderAlerts::isOn() ? OrderAlerts::problem() : null,
+        ]];
     }
 
     public function update(Request $request)
     {
+        if ($request->filled('whatsapp_number')) {
+            $request->merge(['whatsapp_number' => Mobile::normalize($request->input('whatsapp_number'))]);
+        }
         $data = $request->validate([
             'business_name' => 'required|string|max:100',
             'business_address' => 'nullable|string|max:255',
@@ -36,14 +44,34 @@ class SettingController extends Controller
             'free_delivery_from' => 'sometimes|required|numeric|min:0|max:999999',
             'night_starts' => 'sometimes|required|date_format:H:i',
             'night_ends' => 'sometimes|required|date_format:H:i',
-        ], ['shop_location.regex' => 'Write the cafe location as two numbers from Google Maps, such as 34.012345, 71.123456.']);
+            'whatsapp_number' => ['nullable', 'regex:'.Mobile::PATTERN],
+            'alert_email' => 'nullable|email|max:150',
+            'alert_from' => 'nullable|email|max:150',
+            'brevo_key' => 'nullable|string|max:255',
+        ], ['whatsapp_number.regex' => 'Enter a Pakistani mobile number, such as 0300 1234567.', 'shop_location.regex' => 'Write the cafe location as two numbers from Google Maps, such as 34.012345, 71.123456.']);
         // Admin decides whether short stock stops a sale.
         if (! $request->user()->allows('users.manage')) {
-            unset($data['block_short_stock']);
+            unset($data['block_short_stock'], $data['brevo_key']);
+        }
+        // The key is never sent back to the page, so an empty box means it stays as it is.
+        if (blank($data['brevo_key'] ?? null)) {
+            unset($data['brevo_key']);
         }
         Setting::write($data);
         ActivityLog::record('settings.updated', 'Changed settings');
 
         return $this->show();
+    }
+
+    public function testAlert(OrderAlerts $alerts)
+    {
+        abort_unless(OrderAlerts::isOn(), 422, 'Enter the email address and the Brevo key, and save, first.');
+        try {
+            $alerts->sendTest();
+        } catch (RuntimeException $e) {
+            abort(422, $e->getMessage());
+        }
+
+        return ['sent_to' => Setting::read('alert_email')];
     }
 }

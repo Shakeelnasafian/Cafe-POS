@@ -2,16 +2,15 @@
 
 namespace App\Http\Requests;
 
+use App\Support\Mobile;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 class StoreOrderRequest extends FormRequest
 {
-    /** Store every number as 03xxxxxxxxx, however it was typed. */
     protected function prepareForValidation(): void
     {
-        $digits = preg_replace('/\D/', '', (string) $this->input('customer_phone'));
-        $this->merge(['customer_phone' => preg_replace('/^(0092|92|0)?(?=3\d{9}$)/', '0', $digits)]);
+        $this->merge(['customer_phone' => Mobile::normalize($this->input('customer_phone'))]);
     }
 
     public function rules(): array
@@ -20,7 +19,7 @@ class StoreOrderRequest extends FormRequest
             'uuid' => 'required|uuid',
             'type' => 'required|in:delivery,pickup',
             'customer_name' => 'required|string|max:100',
-            'customer_phone' => ['required', 'regex:/^03\d{9}$/'],
+            'customer_phone' => ['required', 'regex:'.Mobile::PATTERN],
             'address' => 'required_if:type,delivery|nullable|string|max:400',
             // Either the phone's location or an area from the list.
             'delivery_area_id' => [Rule::requiredIf($this->input('type') === 'delivery' && ! $this->filled('lat')), 'nullable', 'integer'],

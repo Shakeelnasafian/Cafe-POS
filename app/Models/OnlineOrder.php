@@ -11,7 +11,7 @@ class OnlineOrder extends Model
 
     protected $casts = [
         'items' => 'array', 'subtotal' => 'float', 'delivery_charge' => 'float', 'total' => 'float', 'lat' => 'float', 'lng' => 'float', 'km' => 'float',
-        'accepted_at' => 'datetime', 'sent_at' => 'datetime', 'finished_at' => 'datetime',
+        'accepted_at' => 'datetime', 'sent_at' => 'datetime', 'finished_at' => 'datetime', 'emailed_at' => 'datetime',
     ];
 
     public function sale(): BelongsTo

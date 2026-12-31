@@ -100,6 +100,7 @@ Route::prefix('v1')->group(function () {
         Route::middleware('can:settings.manage')->group(function () {
             Route::get('settings', [Api\SettingController::class, 'show']);
             Route::put('settings', [Api\SettingController::class, 'update']);
+            Route::post('settings/test-alert', [Api\SettingController::class, 'testAlert'])->middleware('throttle:5,1');
         });
         Route::middleware('can:backups.manage')->group(function () {
             Route::get('backups', [Api\BackupController::class, 'index']);

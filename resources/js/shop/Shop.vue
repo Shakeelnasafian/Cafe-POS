@@ -149,7 +149,7 @@ const heading = computed(() => ({ order: 'Your order' })[page.value.name] ?? 'De
             </div>
         </header>
 
-        <Track v-if="page.name === 'order'" :key="page.token" :token="page.token" :phone="phones[0]" @menu="go('/')" />
+        <Track v-if="page.name === 'order'" :key="page.token" :token="page.token" :phone="phones[0]" :whatsapp="shop?.whatsapp" @menu="go('/')" />
         <template v-else>
             <div v-if="menu.error && !menu.data" class="mx-auto max-w-6xl p-6"><p>{{ menu.error }}</p><button class="btn mt-3" @click="menu.reload">Try again</button></div>
             <p v-else-if="!menu.data" class="p-16 text-center text-soft">Loading the menu</p>
