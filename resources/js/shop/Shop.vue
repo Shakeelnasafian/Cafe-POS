@@ -84,10 +84,10 @@ function placed(order) {
                 <p v-if="!shop.open" class="bg-leaf-deep px-4 py-3 text-center font-semibold text-white">{{ shop.enabled ? `We take online orders from ${clock(shop.opens)} to ${clock(shop.closes)}. You can look at the menu now.` : 'Online orders are paused. Please call us to order.' }}</p>
                 <button v-if="lastOrder" class="w-full bg-mango-soft px-4 py-3 text-center font-semibold underline" @click="go(`/order/${lastOrder}`)">See your last order</button>
                 <nav class="sticky top-0 z-20 border-b border-line bg-white" aria-label="Menu sections">
-                    <div class="mx-auto flex max-w-5xl gap-1 overflow-x-auto px-3 py-2"><a v-for="s in sections" :key="s.id" :href="`#${s.id}`" class="flex min-h-11 shrink-0 items-center rounded-lg px-3 font-semibold hover:bg-mango-soft">{{ s.name }}</a></div>
+                    <div class="mx-auto flex max-w-5xl gap-1 overflow-x-auto px-3 py-2 [scrollbar-width:none] sm:flex-wrap lg:gap-0 [&::-webkit-scrollbar]:hidden"><a v-for="s in sections" :key="s.id" :href="`#${s.id}`" class="flex min-h-11 shrink-0 items-center rounded-lg px-3 font-semibold hover:bg-mango-soft lg:px-2">{{ s.name }}</a></div>
                 </nav>
                 <main class="mx-auto max-w-5xl px-4">
-                    <section v-for="s in sections" :id="s.id" :key="s.id" class="scroll-mt-16 pt-7">
+                    <section v-for="s in sections" :id="s.id" :key="s.id" class="scroll-mt-16 pt-7 sm:scroll-mt-40 md:scroll-mt-28 lg:scroll-mt-16">
                         <h2 class="menu-tab -ml-4 inline-block bg-leaf py-1.5 pr-10 pl-4 text-xl text-white">{{ s.name }}</h2>
                         <div v-if="s.deals" class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                             <button v-for="d in s.deals" :key="d.id" class="flex flex-col overflow-hidden rounded-2xl bg-leaf-deep text-left text-white" @click="choosing = d">
@@ -101,7 +101,7 @@ function placed(order) {
                         <ul v-else class="mt-3 grid gap-x-10 sm:grid-cols-2">
                             <li v-for="p in s.products" :key="p.id" class="border-b border-line">
                                 <button class="flex w-full items-center gap-3 py-3 text-left" @click="choosing = p">
-                                    <img v-if="p.image" :src="p.image" alt="" loading="lazy" class="size-16 shrink-0 rounded-xl object-cover" />
+                                    <img v-if="p.image" :src="p.image" alt="" loading="lazy" class="size-20 shrink-0 rounded-xl object-cover sm:size-24" />
                                     <span class="min-w-0 flex-1"><span class="block text-lg leading-tight font-bold">{{ p.name }}</span><span v-if="p.description" class="block text-sm text-soft">{{ p.description }}</span>
                                         <span class="mt-1 flex flex-wrap gap-x-4"><span v-for="v in p.variants" :key="v.id" class="whitespace-nowrap"><span v-if="v.name !== 'Regular' || p.variants.length > 1" class="mr-1.5 text-soft">{{ v.name }}</span><span class="font-semibold">{{ rs(v.price) }}</span></span></span></span>
                                     <span class="btn btn-small shrink-0 !border-mango !bg-mango">Add</span>
