@@ -2,7 +2,8 @@
  * Sells everything on the Watan menu once: every deal, and every size of every product, the first size with one of
  * each extra. Fails if any sale does not complete or is recorded with another total.
  * Makes its own temporary database and server, so it never touches the one in .env.
- *   npm run build && node tests/browser/till.cjs
+ * Then checks what the cashier reads when a sale is refused. Give a folder to save pictures of that.
+ *   npm run build && node tests/browser/till.cjs [screenshot folder]
  */
 const { execFileSync, spawn } = require('node:child_process');
 const assert = require('node:assert');
@@ -11,10 +12,11 @@ const os = require('node:os');
 const path = require('node:path');
 const { chromium } = require('playwright');
 
+const shots = process.argv[2];
 const root = path.join(__dirname, '../..');
 const url = 'http://127.0.0.1:8124';
 const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'till-'));
-const env = { ...process.env, APP_ENV: 'local', DB_CONNECTION: 'sqlite', DB_DATABASE: path.join(folder, 'till.sqlite') };
+const env = { ...process.env, APP_ENV: 'local', CACHE_STORE: 'array', DB_CONNECTION: 'sqlite', DB_DATABASE: path.join(folder, 'till.sqlite') };
 const artisan = (...args) => execFileSync('php', ['artisan', ...args], { cwd: root, env });
 const rupees = (text) => Number(text.match(/Rs ([\d,.]+)/)[1].replaceAll(',', ''));
 
@@ -87,6 +89,28 @@ const rupees = (text) => Number(text.match(/Rs ([\d,.]+)/)[1].replaceAll(',', ''
         const sorted = (list) => [...list].sort((a, b) => a - b);
         assert.deepStrictEqual(sorted(recorded), sorted(expected), 'every sale must be recorded once with its own total');
         assert(menu.deals.some((d) => d.choices?.length) && menu.products.some((p) => p.extras.length), 'the menu must include choices and extras');
+
+        // Refused for short stock: the reason stays in the payment window and nothing is recorded.
+        const before = (await get('sales')).total;
+        artisan('tinker', '--execute', 'App\\Models\\Setting::write(["block_short_stock" => true]); App\\Models\\InventoryItem::query()->update(["stock" => 0]);');
+        await tap(menu.deals.find((d) => d.choices?.length));
+        for (const question of await dialog.getByRole('group').all()) await question.getByRole('button').first().click();
+        await button(/Add to bill/).click();
+        await button(/Take payment/).click();
+        await button(/Complete sale/).click();
+        const reason = dialog.getByRole('alert');
+        await reason.waitFor();
+        assert.match(await reason.innerText(), /NOT saved[^]*Inventory[^]*Pizza Box: needs 1 pcs, record shows 0 pcs/);
+        if (shots) await page.screenshot({ path: `${shots}/short-stock.png` });
+        assert.strictEqual((await get('sales')).total, before);
+
+        // A short message while a window is open must be lifted above it.
+        await page.route('**/api/v1/sales', (route) => route.fulfill({ status: 409, json: { message: 'Prices changed' } }), { times: 1 });
+        await button(/Complete sale/).click();
+        await page.getByText(/Menu prices changed/).waitFor();
+        await page.locator('[popover]:popover-open').getByText(/Menu prices changed/).waitFor();
+        if (shots) await page.screenshot({ path: `${shots}/message-on-top.png` });
+
         console.log(`Selling the whole menu: passed (${expected.length} sales)`);
     } finally {
         await browser?.close();

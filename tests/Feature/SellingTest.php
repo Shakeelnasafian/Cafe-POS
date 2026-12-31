@@ -143,7 +143,8 @@ class SellingTest extends TestCase
         $line = [['type' => 'product', 'id' => $v->id, 'quantity' => 2]];
 
         Setting::write(['block_short_stock' => true]);
-        $this->postJson('/api/v1/sales', $this->salePayload($line))->assertUnprocessable();
+        $this->postJson('/api/v1/sales', $this->salePayload($line))->assertUnprocessable()
+            ->assertJsonPath('errors.stock.0', 'Drink: needs 2 bottles, record shows 1 bottles');
         $this->assertSame(1.0, $this->stock($bottle));
 
         Setting::write(['block_short_stock' => false]);

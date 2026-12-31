@@ -2,10 +2,11 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import Icon from '../components/Icon.vue';
 import ItemChooser from '../components/ItemChooser.vue';
+import Toasts from '../components/Toasts.vue';
 import { api } from '../lib/api';
 import { addLine, readCart, reprice, totals } from '../lib/cart';
 import { rs } from '../lib/format';
-import { toast, toasts, useLoad } from '../lib/ui';
+import { toast, useLoad } from '../lib/ui';
 import CartPage from './CartPage.vue';
 import CheckoutPage from './CheckoutPage.vue';
 import MegaMenu from './MegaMenu.vue';
@@ -198,6 +199,6 @@ const heading = computed(() => ({ order: 'Your order' })[page.value.name] ?? 'De
         </template>
 
         <ItemChooser v-if="choosing" photo :item="choosing" action="Add to cart" :max="50" @close="choosing = null" @add="add" />
-        <div class="pointer-events-none fixed inset-x-0 top-3 z-50 flex flex-col items-center gap-2 px-4" role="status" aria-live="polite"><p v-for="t in toasts" :key="t.id" class="max-w-md rounded-lg px-4 py-3 font-semibold text-white shadow-lg" :class="t.kind === 'bad' ? 'bg-chilli' : 'bg-leaf-deep'">{{ t.message }}</p></div>
+        <Toasts class="inset-x-0 top-3 bottom-auto" />
     </div>
 </template>

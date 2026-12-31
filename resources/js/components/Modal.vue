@@ -1,13 +1,20 @@
 <script setup>
 import { onMounted, onUnmounted, ref } from 'vue';
+import { openDialogs } from '../lib/ui';
 import Icon from './Icon.vue';
 
 defineProps({ title: String, wide: Boolean });
 const emit = defineEmits(['close']);
 const dialog = ref(null);
 // The browser's own dialog handles focus, Escape and screen readers.
-onMounted(() => dialog.value.showModal());
-onUnmounted(() => dialog.value?.close());
+onMounted(() => {
+    dialog.value.showModal();
+    openDialogs.value++;
+});
+onUnmounted(() => {
+    dialog.value?.close();
+    openDialogs.value--;
+});
 </script>
 <template>
     <dialog ref="dialog" class="m-0 mt-auto max-h-[92dvh] w-full max-w-none flex-col overflow-hidden rounded-t-2xl bg-white p-0 text-ink backdrop:bg-leaf-deep/60 open:flex sm:m-auto sm:rounded-2xl" :class="wide ? 'sm:max-w-3xl' : 'sm:max-w-lg'" :aria-label="title" @cancel.prevent="emit('close')">

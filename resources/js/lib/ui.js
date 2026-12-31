@@ -10,6 +10,8 @@ export function explain(error) {
 
 /** Short messages at the bottom of the screen. */
 export const toasts = reactive([]);
+/** How many windows are open. Toasts.vue watches it to stay on top of them. */
+export const openDialogs = ref(0);
 let nextId = 0;
 export function toast(message, kind = 'good') {
     const item = { id: ++nextId, message, kind };
