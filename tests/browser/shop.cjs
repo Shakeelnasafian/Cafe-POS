@@ -1,7 +1,7 @@
 /**
  * A customer orders on a phone, the cashier takes the order, the customer sees it arrive.
  * Needs a running server on a TEST database with WatanMenuSeeder, a `cashier` login (demo1234),
- * online orders on and shop_location set to 34,71:   node tests/browser/shop.cjs http://127.0.0.1:8000 [screenshot folder]
+ * online orders on, shop_location set to 34,71 and whatsapp_number to 03001234567:   node tests/browser/shop.cjs http://127.0.0.1:8000 [screenshot folder]
  */
 const assert = require('node:assert');
 const { chromium } = require('playwright');
@@ -29,7 +29,14 @@ const [url, shots] = process.argv.slice(2);
         await customer.route('**/shop/place', (r) => r.fulfill({ json: { name: 'Mandani, Charsadda' } }));
         await customer.goto(url);
         await button(customer, /^Deal 8/).waitFor();
+        // Phones have one way into the menu, and always a way to WhatsApp and to their orders.
+        assert.equal(await customer.getByRole('navigation', { name: 'Menu' }).count(), 0);
+        assert.match(await customer.getByRole('link', { name: 'Chat with us on WhatsApp' }).getAttribute('href'), /^https:\/\/wa\.me\/923/);
         await shot(customer, 'shop-top');
+        await customer.getByRole('link', { name: 'My orders' }).click();
+        await customer.getByText('No orders on this phone yet').waitFor();
+        await shot(customer, 'shop-no-orders');
+        await button(customer, 'See the menu').click();
         // The phone's back button closes the sheet and stays on the menu.
         await button(customer, /^Deal 8/).click();
         await customer.goBack();
@@ -86,6 +93,21 @@ const [url, shots] = process.argv.slice(2);
         await customer.evaluate(() => history.back());
         await customer.getByText('Being prepared').waitFor();
         await shot(customer, 'shop-track');
+        const number = (await customer.getByText(/^Order W-/).textContent()).trim().slice(6);
+        // Another phone finds the order with its number and the mobile number, and keeps it.
+        const other = await open({ width: 320, height: 640 });
+        await other.goto(`${url}/orders`);
+        await other.getByLabel('Order number').fill(number);
+        await other.getByLabel('Mobile number you ordered with').fill('0300 1234567');
+        await button(other, 'Find my order').click();
+        await other.getByText('Being prepared').waitFor();
+        await button(other, 'My orders').click();
+        await other.getByRole('link', { name: /Track order/ }).waitFor();
+        await shot(other, 'shop-found');
+        // The menu shows the order that is in progress.
+        await customer.getByRole('link', { name: 'Watan Cafe' }).click();
+        await customer.getByRole('link', { name: /Track order/ }).waitFor();
+        await shot(customer, 'shop-in-progress');
 
         const staff = await open({ width: 1280, height: 800 });
         await staff.goto(`${url}/staff`);
@@ -111,7 +133,10 @@ const [url, shots] = process.argv.slice(2);
         await button(staff, /^Delivered/).click();
         await staff.getByText('No orders right now').waitFor();
 
-        await customer.reload();
+        await customer.goto(`${url}/orders`);
+        await customer.getByText('Previous orders').waitFor();
+        await shot(customer, 'shop-orders');
+        await customer.getByRole('link', { name: new RegExp(number) }).click();
         await customer.locator('[aria-current=step]', { hasText: 'Delivered' }).waitFor();
         await shot(customer, 'shop-delivered');
         const desktop = await open({ width: 1280, height: 800 });

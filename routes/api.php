@@ -14,6 +14,8 @@ Route::prefix('v1')->group(function () {
     Route::post('shop/distance', [Api\ShopController::class, 'distance'])->middleware('throttle:shop');
     Route::post('shop/place', [Api\ShopController::class, 'place'])->middleware('throttle:shop');
     Route::post('shop/orders', [Api\ShopController::class, 'order'])->middleware('throttle:orders');
+    Route::post('shop/orders/mine', [Api\ShopController::class, 'mine'])->middleware('throttle:shop');
+    Route::post('shop/orders/find', [Api\ShopController::class, 'find'])->middleware('throttle:find-order');
 
     Route::middleware(['auth:sanctum', SaveOnce::class])->group(function () {
         Route::get('me', [Api\AuthController::class, 'me']);
