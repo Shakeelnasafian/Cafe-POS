@@ -15,6 +15,8 @@
 
 h2, .sign { font-family: var(--font-sign); }
 html { scroll-behavior: smooth; }
+/* On a phone the menu must not move behind an open sheet. */
+@media (width < 40rem) { html:has(dialog[open]) { overflow: hidden; } }
 
 /* The slanted red tab that heads every section of the printed menu. */
 .menu-tab { clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 50%, 100% 100%, 0 100%); }

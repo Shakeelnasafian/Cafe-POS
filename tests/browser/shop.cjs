@@ -28,6 +28,11 @@ const [url, shots] = process.argv.slice(2);
         await customer.goto(url);
         await button(customer, /^Deal 8/).waitFor();
         await shot(customer, 'shop-top');
+        // The phone's back button closes the sheet and stays on the menu.
+        await button(customer, /^Deal 8/).click();
+        await customer.goBack();
+        await customer.getByRole('dialog').waitFor({ state: 'detached' });
+        assert.equal(new URL(customer.url()).pathname, '/');
         await button(customer, /^Deal 8/).click();
         assert(await button(customer, /Choose 3 more/).isDisabled());
         await customer.getByRole('group', { name: 'Medium Pizza 1 of 2' }).getByRole('button', { name: 'Chicken Tikka' }).click();
@@ -54,7 +59,10 @@ const [url, shots] = process.argv.slice(2);
         await customer.route('**/shop/orders', async (r) => { await r.fetch(); await r.abort(); }, { times: 1 });
         await button(customer, 'Place order').click();
         await customer.getByText(/No connection/).first().waitFor();
+        // Going back while the order is being sent must not hide the result.
+        await customer.route('**/shop/orders', async (r) => { await new Promise((done) => setTimeout(done, 1000)); await r.continue(); }, { times: 1 });
         await button(customer, 'Place order').click();
+        await customer.evaluate(() => history.back());
         await customer.getByText('Being prepared').waitFor();
         await shot(customer, 'shop-track');
 

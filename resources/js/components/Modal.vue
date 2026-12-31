@@ -15,7 +15,7 @@ onUnmounted(() => dialog.value?.close());
             <h2 class="truncate">{{ title }}</h2>
             <button type="button" class="btn btn-quiet w-11 !px-0" aria-label="Close" @click="emit('close')"><Icon name="close" /></button>
         </header>
-        <div class="min-h-0 overflow-y-auto p-5"><slot /></div>
-        <footer v-if="$slots.footer" class="flex shrink-0 flex-wrap justify-end gap-2 border-t border-line p-3"><slot name="footer" /></footer>
+        <div class="min-h-0 overflow-y-auto overscroll-contain p-5"><slot /></div>
+        <footer v-if="$slots.footer" class="flex shrink-0 flex-wrap justify-end gap-2 border-t border-line p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]"><slot name="footer" /></footer>
     </dialog>
 </template>

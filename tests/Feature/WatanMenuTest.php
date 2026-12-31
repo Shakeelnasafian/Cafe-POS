@@ -54,15 +54,22 @@ class WatanMenuTest extends TestCase
         $this->assertSame($count, Product::count());
     }
 
-    public function test_every_pizza_has_a_photo_until_the_owner_adds_one(): void
+    public function test_everything_on_the_menu_has_a_photo_until_the_owner_adds_one(): void
     {
-        $image = fn (string $name) => collect($this->getJson('/api/v1/shop')->assertOk()->json('products'))->firstWhere('name', $name)['image'];
-        foreach (Product::whereRelation('category', 'name', 'Pizza')->pluck('name') as $name) {
-            $this->assertStringStartsWith('/photos/', (string) $image($name), $name);
+        $menu = fn () => $this->getJson('/api/v1/shop')->assertOk()->json();
+        foreach ($menu()['products'] as $product) {
+            $this->assertStringStartsWith('/photos/', (string) $product['image'], $product['name']);
         }
-        $this->assertNull($image('Zinger Burger'));
-        Product::where('name', 'Fajita Pizza')->sole()->update(['image_path' => 'menu/own.webp']);
-        $this->assertStringEndsWith('/storage/menu/own.webp', $image('Fajita Pizza'));
+        foreach ($menu()['deals'] as $deal) {
+            $photos = array_column($deal['contents'], 'image');
+            $this->assertCount(count($deal['contents']), array_unique(array_filter($photos)), $deal['name']);
+        }
+        Product::where('name', 'Zinger Burger')->sole()->update(['image_path' => 'menu/own.webp']);
+        $this->assertStringEndsWith('/storage/menu/own.webp', collect($menu()['products'])->firstWhere('name', 'Zinger Burger')['image']);
+        $this->assertStringEndsWith('/storage/menu/own.webp', collect($menu()['deals'])->firstWhere('name', 'Zee Meal')['contents'][0]['image']);
+        // A dish the app has no photo for.
+        Product::where('name', 'Zinger Burger')->sole()->update(['image_path' => null, 'name' => 'Something New']);
+        $this->assertNull(collect($menu()['products'])->firstWhere('name', 'Something New')['image']);
     }
 
     public function test_the_chosen_flavour_is_what_leaves_the_stock(): void

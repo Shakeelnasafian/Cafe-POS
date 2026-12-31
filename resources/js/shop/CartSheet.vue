@@ -40,6 +40,7 @@ const short = computed(() => (charge.value && !area.value.charge ? shop.value.fr
 const areaOptions = computed(() => props.menu.areas.map((a) => ({ id: a.id, name: `${a.name} (${chargeFor(a) ? rs(chargeFor(a)) : 'free delivery'})` })));
 
 const { busy, run } = useAction();
+defineExpose({ busy });
 const locate = () => run(async () => {
     const at = await whereAmI();
     place.value = { ...at, ...(await api.post('/shop/distance', at)) };
