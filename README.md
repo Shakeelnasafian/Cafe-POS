@@ -40,6 +40,9 @@ The mobile app will reuse `resources/js` with `VITE_API_URL` set to the server a
 
 ```bash
 php artisan test
-npm run build && node tests/browser/offline.cjs    # needs Playwright and a demo database
+npm run build && node tests/browser/till.cjs       # sells the whole menu; needs Playwright
+node tests/browser/offline.cjs                     # needs Playwright and a demo database
 node tests/browser/shop.cjs http://127.0.0.1:8000  # setup is described in the file
 ```
+
+GitHub runs the first three on every pull request (`.github/workflows/tests.yml`).

@@ -116,6 +116,9 @@ class DemoSeeder extends Seeder
                 $deal->items()->create(['product_variant_id' => $variants[$key]->id, 'quantity' => $quantity]);
             }
         }
+        // The buyer picks the flavour in this one. The browser test sells it.
+        $piece = Deal::create(['name' => 'Pick a Pizza Deal', 'price' => 1500])->items()->create(['product_variant_id' => $variants['Chicken Tikka Pizza/Large']->id, 'quantity' => 1, 'label' => 'Large Pizza']);
+        $piece->options()->attach([$variants['Chicken Tikka Pizza/Large']->id, $variants['Chicken Fajita Pizza/Large']->id]);
 
         $farm = Supplier::create(['name' => 'Al-Noor Poultry', 'phone' => '0301 1111111']);
         $sales = app(SaleService::class);

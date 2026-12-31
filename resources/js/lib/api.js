@@ -1,17 +1,30 @@
 // The mobile app sets VITE_API_URL to the server address; the web app uses its own.
 const BASE = import.meta.env.VITE_API_URL || '/api/v1';
 
-export class ApiError extends Error {
+/** An error whose message is written for the person using the app. Any other error is hidden behind a plain one, see explain(). */
+export class Notice extends Error {}
+
+const byStatus = {
+    401: 'Your session ended. Sign in again.',
+    403: 'Your login is not allowed to do this. Ask the owner or manager.',
+    404: 'This could not be found. It may have been removed. Refresh the page.',
+    413: 'This file is too large. Choose a smaller one.',
+    419: 'This page is out of date. Refresh it and try again.',
+    429: 'Too many tries. Wait a minute, then try again.',
+};
+
+export class ApiError extends Notice {
     constructor(status, body) {
-        const first = body?.errors && Object.values(body.errors).flat()[0];
-        super(first || body?.message || 'Something went wrong on the server. Try again.');
+        // Only 409 and 422 carry a message written by us; the others would show the framework's own words.
+        const ours = [409, 422].includes(status) && ((body?.errors && Object.values(body.errors).flat()[0]) || body?.message);
+        super(ours || byStatus[status] || 'Something went wrong on the server. Wait a moment and try again. If it keeps happening, tell the owner.');
         this.status = status;
         this.body = body;
     }
 }
 
 /** No answer from the server: offline, timed out, or the server is down. */
-export class NetworkError extends Error {
+export class NetworkError extends Notice {
     constructor() {
         super('No connection to the server. Check the internet and try again.');
         this.offline = true;

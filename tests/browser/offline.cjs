@@ -44,10 +44,32 @@ const api = async (token, p) => (await fetch(`${url}/api/v1/${p}`, { headers: { 
             await page.getByRole('button', { name: /Complete sale/ }).click();
             await page.getByRole('button', { name: 'New bill' }).waitFor();
         };
+        const sellChoice = async () => {
+            await page.getByRole('button', { name: /^Pick a Pizza Deal/ }).click();
+            await page.getByRole('group', { name: 'Large Pizza' }).getByRole('button').first().click();
+            await page.getByRole('button', { name: /Add to bill/ }).click();
+            await sell();
+        };
         const next = () => page.getByRole('button', { name: 'New bill' }).click();
 
         await sell();
         assert.match(await page.getByRole('dialog').innerText(), /INV-\d+/);
+        await next();
+
+        // A deal with a flavour to choose, together with a fixed one.
+        await sellChoice();
+        assert.match(await page.getByRole('dialog').innerText(), /INV-\d+/);
+        await next();
+
+        // Storage on the device fails: the cashier reads plain words, the bill stays, nothing is recorded.
+        await page.evaluate(() => { const put = IDBObjectStore.prototype.put; IDBObjectStore.prototype.put = () => { IDBObjectStore.prototype.put = put; throw new DOMException('raw browser words'); }; });
+        await deal.click();
+        await page.getByRole('button', { name: /Take payment/ }).click();
+        await page.getByRole('button', { name: /Complete sale/ }).click();
+        await page.getByText(/This sale was NOT saved.*The bill is still here/).waitFor();
+        assert.strictEqual(await page.getByText('raw browser words').count(), 0);
+        await page.getByRole('button', { name: /Complete sale/ }).click();
+        await page.getByRole('button', { name: 'New bill' }).waitFor();
         await next();
 
         // The sale reaches the server but the answer is lost, then the server stops.
@@ -62,7 +84,7 @@ const api = async (token, p) => (await fetch(`${url}/api/v1/${p}`, { headers: { 
         await sell();
         assert.match(await page.getByRole('dialog').innerText(), /Bill \w{4}-\d{4}/);
         await next();
-        await sell();
+        await sellChoice();
         await next();
         await page.getByText(/3 sales saved on this device/).waitFor();
 
@@ -70,7 +92,7 @@ const api = async (token, p) => (await fetch(`${url}/api/v1/${p}`, { headers: { 
         await page.reload();
         await page.getByText(/saved on this device/).waitFor({ state: 'detached', timeout: 15000 });
         const after = await api(token, 'sales');
-        assert.strictEqual(after.total - before, 4, 'four sales were made, so four must be recorded');
+        assert.strictEqual(after.total - before, 6, 'six sales were made, so six must be recorded');
         assert.strictEqual(after.data.filter((s) => s.offline_ref).length >= 2, true);
         console.log('Offline selling: passed');
     } finally {
