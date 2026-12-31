@@ -6,17 +6,35 @@ import { api } from '../lib/api';
 import { addLine, readCart, reprice, totals } from '../lib/cart';
 import { rs } from '../lib/format';
 import { toast, toasts, useLoad } from '../lib/ui';
-import CartSheet from './CartSheet.vue';
+import CartPage from './CartPage.vue';
+import CheckoutPage from './CheckoutPage.vue';
+import MegaMenu from './MegaMenu.vue';
+import { photosOf, telLink } from './menu';
 import Track from './Track.vue';
 
-// Two pages only: the menu, and one order.
-const readToken = () => location.pathname.match(/^\/order\/(\w+)/)?.[1] ?? null;
-const token = ref(readToken());
-const go = (path) => {
-    history.pushState(null, '', path);
-    token.value = readToken();
-    window.scrollTo(0, 0);
+// The pages: menu, cart, checkout, and one order.
+const readPage = () => {
+    const [, name, token] = location.pathname.split('/');
+    return name === 'order' && token ? { name, token } : { name: ['cart', 'checkout'].includes(name) ? name : 'menu' };
 };
+const page = ref(readPage());
+// The browser would restore the position before the page is drawn, so it is done here.
+history.scrollRestoration = 'manual';
+let menuScroll = 0;
+async function show(top = 0) {
+    page.value = readPage();
+    await nextTick();
+    window.scrollTo({ top, behavior: 'instant' });
+}
+function go(path, replace = false) {
+    if (page.value.name === 'menu') menuScroll = window.scrollY;
+    // An open sheet has its own step in the history, which the new page takes over.
+    history[replace || history.state?.sheet ? 'replaceState' : 'pushState'](null, '', path);
+    choosing.value = null;
+    open.value = false;
+    // Going back to the menu continues where the customer was.
+    return show(path === '/' ? menuScroll : 0);
+}
 
 const lines = ref(readCart('shop-cart'));
 watch(lines, (v) => localStorage.setItem('shop-cart', JSON.stringify(v)), { deep: true });
@@ -34,15 +52,21 @@ const sections = computed(() => {
     if (!menu.data) return [];
     const { deals, categories, products } = menu.data;
     return [
-        ...(deals.length ? [{ id: 'deals', name: 'Deals', deals: deals.map((d) => ({ ...d, type: 'deal' })) }] : []),
-        ...categories.map((c) => ({ id: `c${c.id}`, name: c.name, products: products.filter((p) => p.category_id === c.id).map((p) => ({ ...p, type: 'product' })) })).filter((s) => s.products.length),
+        ...(deals.length ? [{ id: 'deals', name: 'Deals', isDeals: true, items: deals.map((d) => ({ ...d, type: 'deal' })) }] : []),
+        ...categories.map((c) => ({ id: `c${c.id}`, name: c.name, items: products.filter((p) => p.category_id === c.id).map((p) => ({ ...p, type: 'product' })) })).filter((s) => s.items.length),
     ];
 });
 const clock = (t) => new Date(`2000-01-01T${t}`).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).replace(':00', '');
 
 const choosing = ref(null);
+// The full menu.
 const open = ref(false);
-const cart = ref(null);
+const checkout = ref(null);
+const menuButton = ref(null);
+function closeMenu() {
+    open.value = false;
+    menuButton.value?.focus();
+}
 // The phone's back button closes an open sheet instead of leaving the menu.
 const sheet = computed(() => !!choosing.value || open.value);
 watch(sheet, (now) => {
@@ -50,11 +74,15 @@ watch(sheet, (now) => {
     else if (history.state?.sheet) history.back();
 });
 function back() {
-    // While an order is being sent the cart has to stay, or the customer would not see the result.
-    if (cart.value?.busy) return history.pushState({ sheet: true }, '');
+    // While an order is being sent the checkout has to stay, or the customer would not see the result.
+    if (checkout.value?.busy) return history.pushState(null, '', '/checkout');
     choosing.value = null;
     open.value = false;
-    token.value = readToken();
+    const next = readPage();
+    // Only a sheet closed.
+    if (next.name === page.value.name && next.token === page.value.token) return;
+    if (page.value.name === 'menu') menuScroll = window.scrollY;
+    show(next.name === 'menu' ? menuScroll : 0);
 }
 onMounted(() => window.addEventListener('popstate', back));
 onUnmounted(() => window.removeEventListener('popstate', back));
@@ -63,7 +91,7 @@ onUnmounted(() => window.removeEventListener('popstate', back));
 const bar = ref(null);
 const current = ref(null);
 function spy() {
-    if (!bar.value || token.value) return;
+    if (!bar.value || page.value.name !== 'menu') return;
     const line = bar.value.getBoundingClientRect().bottom + 60;
     const passed = sections.value.filter((s) => document.getElementById(s.id)?.getBoundingClientRect().top <= line);
     const atEnd = window.scrollY > 0 && window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2;
@@ -74,88 +102,102 @@ watch(current, async () => {
     const link = bar.value?.querySelector('[aria-current]');
     if (link) bar.value.scrollTo({ left: link.offsetLeft - (bar.value.clientWidth - link.offsetWidth) / 2 });
 });
-watch([sections, token], () => nextTick(spy));
+watch([sections, page], () => nextTick(spy));
 onMounted(() => window.addEventListener('scroll', spy, { passive: true }));
 onUnmounted(() => window.removeEventListener('scroll', spy));
 // Without adding a step to the back button for every section.
-const jump = (id) => document.getElementById(id).scrollIntoView();
+async function jump(id) {
+    if (page.value.name !== 'menu') await go('/');
+    else if (open.value) {
+        open.value = false;
+        // Closing the full menu takes its step out of the history, which must not move the page afterwards.
+        await new Promise((done) => window.addEventListener('popstate', done, { once: true }));
+        await nextTick();
+    }
+    document.getElementById(id).scrollIntoView();
+}
 
-const photos = (deal) => deal.contents.filter((c) => c.image);
 const count = computed(() => lines.value.reduce((n, l) => n + l.quantity, 0));
 function add(line, quantity) {
+    open.value = false;
     addLine(lines.value, line, quantity);
     choosing.value = null;
-    toast(`${line.name} added`);
+    toast(`${line.name} is in your cart`);
 }
-async function showCart() {
-    open.value = true;
-    // Opening hours and night charges may have changed since the page was opened.
-    menu.reload();
-}
+// Opening hours and night charges may have changed since the page was opened.
+watch(() => page.value.name, (name) => ['cart', 'checkout'].includes(name) && menu.reload());
 function placed(order) {
     lines.value = [];
-    open.value = false;
     localStorage.setItem('last-order', order.token);
     lastOrder.value = order.token;
-    go(`/order/${order.token}`);
+    go(`/order/${order.token}`, true);
 }
+const heading = computed(() => ({ order: 'Your order' })[page.value.name] ?? 'Delivery or pickup');
 </script>
 <template>
-    <div class="min-h-dvh pb-24">
+    <div class="min-h-dvh" :class="page.name !== 'menu' && 'pb-32'">
         <header class="bg-mango">
-            <div class="mx-auto flex max-w-5xl items-center gap-x-4 px-4 py-3 sm:gap-x-8">
-                <a href="/" class="shrink-0" @click.prevent="go('/')"><img src="/logo.svg" width="500" height="300" class="h-20 w-auto sm:h-40" :alt="shop?.name ?? 'Watan Cafe'" /></a>
-                <div v-if="shop" class="min-w-0 flex-1">
-                    <h1 class="text-xl leading-tight sm:text-4xl">{{ token ? 'Your order' : 'Order for delivery or pickup' }}</h1>
-                    <p class="text-sm leading-snug sm:text-base">{{ shop.address }}</p>
-                    <p class="hidden font-semibold sm:block"><template v-for="(p, i) in phones" :key="p">{{ i ? ', ' : '' }}<a class="underline" :href="`tel:${p.replace(/\s/g, '')}`">{{ p }}</a></template></p>
+            <div class="mx-auto flex max-w-6xl items-center gap-3 px-4 py-2 sm:gap-5">
+                <a href="/" class="shrink-0" @click.prevent="go('/')"><img src="/logo.svg" width="500" height="300" class="h-13 w-auto sm:h-16" :alt="shop?.name ?? 'Watan Cafe'" /></a>
+                <div class="min-w-0 flex-1">
+                    <h1 class="text-base leading-tight sm:text-xl">{{ heading }}</h1>
+                    <p v-if="shop" class="hidden truncate text-sm md:block">{{ shop.address }}</p>
                 </div>
+                <p class="hidden text-right leading-snug font-semibold lg:block"><a v-for="p in phones" :key="p" class="block hover:underline" :href="telLink(p)">{{ p }}</a></p>
+                <a v-if="phones.length" class="btn w-11 shrink-0 !border-leaf-deep !bg-transparent !px-0 lg:hidden" :href="telLink(phones[0])" :aria-label="`Call ${phones[0]}`"><Icon name="phone" /></a>
+                <a href="/cart" class="btn relative shrink-0 !border-leaf-deep !bg-leaf-deep !px-3 text-white" :aria-label="`Cart, ${count} ${count === 1 ? 'item' : 'items'}`" @click.prevent="page.name === 'checkout' && checkout?.busy || go('/cart')"><Icon name="sell" /><span class="hidden sm:inline">Cart</span><span v-if="count" class="grid h-6 min-w-6 place-items-center rounded-full bg-mango px-1.5 text-sm font-bold text-ink">{{ count }}</span></a>
             </div>
-            <div v-if="phones.length" class="flex flex-wrap gap-2 px-4 pb-3 sm:hidden"><a v-for="p in phones" :key="p" class="btn flex-1 !border-leaf-deep !bg-transparent !px-1 text-[0.9375rem] whitespace-nowrap" :href="`tel:${p.replace(/\s/g, '')}`" :aria-label="`Call ${p}`"><Icon name="phone" />{{ p }}</a></div>
         </header>
 
-        <Track v-if="token" :key="token" :token="token" :phone="phones[0]" @menu="go('/')" />
+        <Track v-if="page.name === 'order'" :key="page.token" :token="page.token" :phone="phones[0]" @menu="go('/')" />
         <template v-else>
-            <div v-if="menu.error && !menu.data" class="mx-auto max-w-5xl p-6"><p>{{ menu.error }}</p><button class="btn mt-3" @click="menu.reload">Try again</button></div>
+            <div v-if="menu.error && !menu.data" class="mx-auto max-w-6xl p-6"><p>{{ menu.error }}</p><button class="btn mt-3" @click="menu.reload">Try again</button></div>
             <p v-else-if="!menu.data" class="p-16 text-center text-soft">Loading the menu</p>
             <template v-else>
-                <p v-if="!shop.open" class="bg-leaf-deep px-4 py-3 text-center font-semibold text-white">{{ shop.enabled ? `We take online orders from ${clock(shop.opens)} to ${clock(shop.closes)}. You can look at the menu now.` : 'Online orders are paused. Please call us to order.' }}</p>
-                <button v-if="lastOrder" class="w-full bg-mango-soft px-4 py-3 text-center font-semibold underline" @click="go(`/order/${lastOrder}`)">See your last order</button>
-                <nav class="sticky top-0 z-20 border-b border-line bg-white" aria-label="Menu sections">
-                    <div ref="bar" class="relative mx-auto flex max-w-5xl gap-1 overflow-x-auto px-3 py-2 [scrollbar-width:none] sm:flex-wrap lg:gap-0 [&::-webkit-scrollbar]:hidden"><a v-for="s in sections" :key="s.id" :href="`#${s.id}`" :aria-current="current === s.id ? 'true' : null" class="flex min-h-11 shrink-0 items-center rounded-lg px-3 font-semibold hover:bg-mango-soft aria-[current]:bg-mango lg:px-2" @click.prevent="jump(s.id)">{{ s.name }}</a></div>
+                <p v-if="!shop.open" class="bg-leaf-deep px-4 py-3 text-center font-semibold text-white"><template v-if="shop.enabled">We take online orders from {{ clock(shop.opens) }} to {{ clock(shop.closes) }}. You can look at the menu now.</template><template v-else>Online orders are paused. Please call <template v-for="(p, i) in phones" :key="p">{{ i ? ' or ' : '' }}<a class="whitespace-nowrap underline" :href="telLink(p)">{{ p }}</a></template> to order.</template></p>
+                <button v-if="lastOrder && page.name === 'menu'" class="w-full bg-mango-soft px-4 py-3 text-center font-semibold underline" @click="go(`/order/${lastOrder}`)">See your last order</button>
+                <nav v-if="page.name !== 'checkout'" class="sticky top-0 z-40 border-b border-line bg-white" aria-label="Menu">
+                    <div class="mx-auto flex max-w-6xl items-center gap-2 py-2 pl-4">
+                        <button ref="menuButton" class="btn shrink-0 !border-leaf-deep !bg-leaf-deep !px-3 text-white" :aria-expanded="open" aria-controls="all-menu" @click="open = !open"><Icon :name="open ? 'close' : 'more'" />Menu</button>
+                        <div ref="bar" class="relative flex min-w-0 flex-1 gap-1 overflow-x-auto pr-4 [scrollbar-width:none] lg:gap-0 [&::-webkit-scrollbar]:hidden"><a v-for="s in sections" :key="s.id" :href="`/#${s.id}`" :aria-current="page.name === 'menu' && current === s.id ? 'true' : null" class="flex min-h-11 shrink-0 items-center rounded-lg px-3 font-semibold hover:bg-mango-soft aria-[current]:bg-mango lg:px-2" @click.prevent="jump(s.id)">{{ s.name }}</a></div>
+                    </div>
+                    <MegaMenu v-if="open" :sections="sections" :current="current" @close="closeMenu" @section="jump" @item="choosing = $event" />
                 </nav>
-                <main class="mx-auto max-w-5xl px-4">
-                    <section v-for="s in sections" :id="s.id" :key="s.id" class="scroll-mt-16 pt-7 sm:scroll-mt-40 md:scroll-mt-28 lg:scroll-mt-16">
+                <CartPage v-if="page.name === 'cart'" :lines="lines" :menu="menu.data" @menu="go('/')" @checkout="go('/checkout')" />
+                <CheckoutPage v-else-if="page.name === 'checkout' && lines.length" ref="checkout" :lines="lines" :menu="menu.data" @cart="go('/cart')" @placed="placed" @refresh="menu.reload" />
+                <CartPage v-else-if="page.name === 'checkout'" :lines="lines" :menu="menu.data" @menu="go('/')" />
+                <main v-else class="mx-auto max-w-6xl px-4">
+                    <section v-for="s in sections" :id="s.id" :key="s.id" class="scroll-mt-16 pt-7">
                         <h2 class="menu-tab -ml-4 inline-block bg-leaf py-1.5 pr-10 pl-4 text-xl text-white">{{ s.name }}</h2>
-                        <div v-if="s.deals" class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                            <button v-for="d in s.deals" :key="d.id" class="flex flex-col overflow-hidden rounded-2xl bg-leaf-deep text-left text-white" @click="choosing = d">
-                                <img v-if="d.image" :src="d.image" alt="" loading="lazy" class="h-28 w-full object-cover sm:h-36" />
-                                <span v-else-if="photos(d).length" class="flex h-28 w-full gap-0.5 sm:h-36"><img v-for="c in photos(d)" :key="c.name" :src="c.image" alt="" loading="lazy" class="h-full min-w-0 flex-1 object-cover" /></span>
+                        <div v-if="s.isDeals" class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                            <button v-for="d in s.items" :key="d.id" class="flex flex-col overflow-hidden rounded-2xl bg-leaf-deep text-left text-white" @click="choosing = d">
+                                <span v-if="photosOf(d).length" class="flex h-28 w-full gap-0.5 sm:h-36"><img v-for="(src, i) in photosOf(d)" :key="i" :src="src" alt="" loading="lazy" class="h-full min-w-0 flex-1 object-cover" /></span>
                                 <span class="flex w-full flex-1 flex-col gap-1.5 p-4 pt-3 sm:gap-3">
                                     <span class="flex items-center justify-between gap-2"><span class="sign text-2xl leading-none font-bold text-mango">{{ d.name }}</span><span class="price-tag bg-leaf px-5 py-1 font-bold whitespace-nowrap">{{ rs(d.price) }}</span></span>
                                     <span class="leading-snug sm:hidden">{{ d.contents.map((c) => `${c.quantity} ${c.name}`).join(', ') }}</span>
                                     <span class="hidden sm:block"><span v-for="c in d.contents" :key="c.name" class="block">{{ c.quantity }} {{ c.name }}</span></span>
+                                    <span class="btn mt-auto w-full !border-mango !bg-mango"><Icon name="sell" />Add to cart</span>
                                 </span>
                             </button>
                         </div>
                         <ul v-else class="mt-3 grid gap-x-10 sm:grid-cols-2">
-                            <li v-for="p in s.products" :key="p.id" class="border-b border-line">
+                            <li v-for="p in s.items" :key="p.id" class="border-b border-line">
                                 <button class="flex w-full items-center gap-3 py-3 text-left" @click="choosing = p">
                                     <img v-if="p.image" :src="p.image" alt="" loading="lazy" class="size-20 shrink-0 self-start rounded-xl object-cover sm:size-24 sm:self-center" />
-                                    <span class="min-w-0 flex-1"><span class="flex items-start justify-between gap-2"><span class="text-lg leading-tight font-bold">{{ p.name }}</span><span class="btn btn-small shrink-0 !border-mango !bg-mango sm:hidden">Add</span></span><span v-if="p.description" class="block text-sm text-soft">{{ p.description }}</span>
+                                    <span class="min-w-0 flex-1"><span class="flex items-start justify-between gap-2"><span class="text-lg leading-tight font-bold">{{ p.name }}</span><span class="btn btn-small shrink-0 !gap-1.5 !border-mango !bg-mango lg:hidden"><Icon name="sell" class="!size-5" />Add</span></span><span v-if="p.description" class="block text-sm text-soft">{{ p.description }}</span>
                                         <span class="mt-1 flex flex-wrap gap-x-2 text-sm sm:gap-x-4 sm:text-base"><span v-for="v in p.variants" :key="v.id" class="min-w-25 whitespace-nowrap sm:min-w-0"><span v-if="v.name !== 'Regular' || p.variants.length > 1" class="mr-1 text-soft sm:mr-1.5">{{ v.name }}</span><span class="font-semibold">{{ rs(v.price) }}</span></span></span></span>
-                                    <span class="btn btn-small hidden shrink-0 !border-mango !bg-mango sm:inline-flex">Add</span>
+                                    <span class="btn btn-small hidden shrink-0 !border-mango !bg-mango lg:inline-flex"><Icon name="sell" class="!size-5" />Add to cart</span>
                                 </button>
                             </li>
                         </ul>
                     </section>
                 </main>
             </template>
-            <button v-if="count && menu.data" class="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-30 mx-auto flex min-h-14 max-w-xl items-center justify-between rounded-xl bg-leaf px-5 text-lg font-bold text-white shadow-lg" @click="showCart"><span>View cart ({{ count }})</span><span>{{ rs(totals(lines).total) }}</span></button>
+            <button v-if="count && menu.data && page.name === 'menu'" class="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-30 mx-auto flex min-h-14 max-w-xl items-center justify-between rounded-xl bg-leaf px-5 text-lg font-bold text-white shadow-lg" @click="go('/cart')"><span class="flex items-center gap-2"><Icon name="sell" />View cart ({{ count }})</span><span>{{ rs(totals(lines).total) }}</span></button>
+            <footer v-if="shop && page.name === 'menu'" class="mt-12 bg-leaf-deep pt-6 pb-28 text-white"><div class="mx-auto flex max-w-6xl flex-wrap justify-between gap-x-10 gap-y-4 px-4"><div><p class="sign text-xl font-bold text-mango">{{ shop.name }}</p><p>{{ shop.address }}</p></div><p class="flex flex-wrap gap-x-6"><a v-for="p in phones" :key="p" class="inline-flex min-h-11 items-center gap-2 font-semibold underline" :href="telLink(p)"><Icon name="phone" />{{ p }}</a></p></div></footer>
         </template>
 
         <ItemChooser v-if="choosing" photo :item="choosing" action="Add to cart" :max="50" @close="choosing = null" @add="add" />
-        <CartSheet v-if="open && menu.data" ref="cart" :lines="lines" :menu="menu.data" @close="open = false" @placed="placed" @refresh="menu.reload" />
         <div class="pointer-events-none fixed inset-x-0 top-3 z-50 flex flex-col items-center gap-2 px-4" role="status" aria-live="polite"><p v-for="t in toasts" :key="t.id" class="max-w-md rounded-lg px-4 py-3 font-semibold text-white shadow-lg" :class="t.kind === 'bad' ? 'bg-chilli' : 'bg-leaf-deep'">{{ t.message }}</p></div>
     </div>
 </template>

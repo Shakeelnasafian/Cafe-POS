@@ -1,0 +1,58 @@
+<script setup>
+import { computed } from 'vue';
+import Icon from '../components/Icon.vue';
+import { changeLine, totals, unitPrice } from '../lib/cart';
+import { rs } from '../lib/format';
+import { itemOf, photosOf } from './menu';
+
+const props = defineProps({ lines: Array, menu: Object });
+const emit = defineEmits(['menu', 'checkout']);
+const rows = computed(() => props.lines.map((line) => ({ line, photo: photosOf(itemOf(line, props.menu) ?? {})[0] })));
+const food = computed(() => totals(props.lines).total);
+const count = computed(() => props.lines.reduce((n, l) => n + l.quantity, 0));
+const open = computed(() => props.menu.shop.open);
+</script>
+<template>
+    <main class="mx-auto max-w-6xl px-4 pt-6">
+        <div v-if="!lines.length" class="mx-auto max-w-sm py-12 text-center">
+            <span class="mx-auto grid size-20 place-items-center rounded-full bg-mango"><Icon name="sell" class="!size-10" /></span>
+            <h2 class="mt-4 text-3xl">Your cart is empty</h2>
+            <p class="mt-1 text-soft">Choose something from the menu and it will show here.</p>
+            <button class="btn btn-main mt-5 min-h-12 w-full text-lg" @click="emit('menu')">See the menu</button>
+        </div>
+        <template v-else>
+            <h2 class="text-3xl leading-tight">Your cart</h2>
+            <div class="mt-3 items-start gap-10 lg:grid lg:grid-cols-[1fr_22rem]">
+                <div>
+                    <ul class="border-t border-line">
+                        <li v-for="{ line: l, photo } in rows" :key="l.key" class="flex gap-3 border-b border-line py-4 sm:gap-4">
+                            <img v-if="photo" :src="photo" alt="" class="size-20 shrink-0 rounded-xl object-cover sm:size-24" />
+                            <div class="flex min-w-0 flex-1 flex-col">
+                                <div class="flex justify-between gap-3 text-lg leading-tight font-bold"><span>{{ l.name }}</span><span class="whitespace-nowrap">{{ rs(unitPrice(l) * l.quantity) }}</span></div>
+                                <p v-if="l.contents" class="mt-1 text-sm text-soft">{{ l.contents.map((c) => `${c.quantity} ${c.name}`).join(', ') }}</p>
+                                <p v-if="l.extras.length" class="mt-1 text-sm text-soft">With {{ l.extras.map((e) => `${e.quantity > 1 ? `${e.quantity} ` : ''}${e.name}`).join(', ') }}</p>
+                                <p v-if="l.quantity > 1" class="mt-1 text-sm text-soft">{{ rs(unitPrice(l)) }} each</p>
+                                <div class="mt-auto flex items-center justify-between pt-2">
+                                    <div class="flex items-center rounded-lg border border-line"><button class="btn btn-quiet w-11 !px-0" :disabled="l.quantity < 2" :aria-label="`One less ${l.name}`" @click="changeLine(lines, l, -1)"><Icon name="minus" /></button><span class="w-8 text-center text-lg font-bold">{{ l.quantity }}</span><button class="btn btn-quiet w-11 !px-0" :disabled="l.quantity >= 50" :aria-label="`One more ${l.name}`" @click="changeLine(lines, l, 1)"><Icon name="plus" /></button></div>
+                                    <button class="btn btn-quiet !px-2 text-sm text-chilli" :aria-label="`Remove ${l.name}`" @click="changeLine(lines, l, -l.quantity)"><Icon name="bin" />Remove</button>
+                                </div>
+                            </div>
+                        </li>
+                    </ul>
+                    <button class="btn mt-4" @click="emit('menu')"><Icon name="plus" />Add more items</button>
+                </div>
+                <aside class="slip torn mt-6 lg:sticky lg:top-20 lg:mt-0" aria-label="Total">
+                    <dl>
+                        <div class="flex justify-between"><dt>{{ count }} {{ count === 1 ? 'item' : 'items' }}</dt><dd>{{ rs(food) }}</dd></div>
+                        <div class="flex justify-between"><dt>Delivery</dt><dd>Added at checkout</dd></div>
+                        <div class="mt-3 flex justify-between border-t border-dashed border-ink/30 pt-3 text-2xl font-bold"><dt>Food total</dt><dd>{{ rs(food) }}</dd></div>
+                    </dl>
+                    <p v-if="!open" class="mt-3 font-semibold text-chilli">We are not taking online orders right now.</p>
+                    <button class="btn btn-main mt-4 hidden min-h-14 w-full text-lg lg:flex" :disabled="!open" @click="emit('checkout')">Go to checkout</button>
+                    <p class="mt-3 text-sm">Pay in cash when you get your food.</p>
+                </aside>
+            </div>
+            <div class="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] lg:hidden"><button class="btn btn-main min-h-14 w-full justify-between px-5 text-lg" :disabled="!open" @click="emit('checkout')"><span>Go to checkout</span><span>{{ rs(food) }}</span></button></div>
+        </template>
+    </main>
+</template>
