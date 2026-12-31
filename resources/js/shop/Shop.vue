@@ -140,21 +140,23 @@ function placed(order) {
     orders.remember(order);
     go(`/order/${order.token}`, true);
 }
-const heading = computed(() => ({ order: 'Your order', orders: 'Your orders' })[page.value.name] ?? 'Delivery or pickup');
+const heading = computed(() => ({ order: 'Your order', orders: 'Your profile' })[page.value.name] ?? 'Delivery or pickup');
 </script>
 <template>
     <div class="min-h-dvh" :class="page.name !== 'menu' && 'pb-32'">
         <header class="sticky top-0 z-40 bg-mango lg:static">
-            <div class="mx-auto flex max-w-6xl items-center gap-2 px-3 py-2 sm:gap-5 sm:px-4">
-                <button v-if="hasMenu && !wide" ref="menuButton" class="btn shrink-0 !border-leaf-deep !bg-leaf-deep !px-3 text-white" :aria-expanded="open" aria-controls="all-menu" @click="open = !open"><Icon :name="open ? 'close' : 'more'" />Menu</button>
+            <div class="mx-auto flex max-w-6xl items-center gap-2 px-3 py-2 sm:px-4 lg:gap-5">
                 <a href="/" class="shrink-0" @click.prevent="leave('/')"><img src="/logo.svg" width="500" height="300" class="h-11 w-auto lg:h-16" :alt="shop?.name ?? 'Watan Cafe'" /></a>
-                <div class="min-w-0 flex-1">
-                    <h1 class="sr-only text-xl leading-tight sm:not-sr-only">{{ heading }}</h1>
+                <div class="lg:min-w-0 lg:flex-1">
+                    <h1 class="sr-only text-xl leading-tight lg:not-sr-only">{{ heading }}</h1>
                     <p v-if="shop" class="hidden truncate text-sm lg:block">{{ shop.address }}</p>
                 </div>
                 <p class="hidden text-right leading-snug font-semibold lg:block"><a v-for="p in phones" :key="p" class="block hover:underline" :href="telLink(p)">{{ p }}</a></p>
-                <a href="/orders" class="relative flex min-h-11 min-w-12 shrink-0 flex-col items-center justify-center rounded-lg text-xs font-semibold lg:flex-row lg:gap-2 lg:px-3 lg:text-base lg:hover:underline" :aria-label="activeOrder ? 'My orders, 1 or more in progress' : 'My orders'" :aria-current="page.name === 'orders' ? 'page' : null" @click.prevent="leave('/orders')"><Icon name="bill" /><span class="lg:hidden">Orders</span><span class="hidden lg:inline">My orders</span><span v-if="activeOrder" class="absolute top-0 right-1.5 size-3 rounded-full border-2 border-mango bg-leaf lg:left-6 lg:right-auto"></span></a>
-                <a href="/cart" class="relative flex min-h-11 min-w-12 shrink-0 flex-col items-center justify-center rounded-lg text-xs font-semibold lg:flex-row lg:gap-2 lg:bg-leaf-deep lg:px-4 lg:text-base lg:text-white" :aria-label="`Cart, ${count} ${count === 1 ? 'item' : 'items'}`" @click.prevent="leave('/cart')"><Icon name="sell" />Cart<span v-if="count" class="absolute -top-0.5 right-0 grid h-5 min-w-5 place-items-center rounded-full bg-leaf px-1 text-xs font-bold text-white lg:static lg:h-6 lg:min-w-6 lg:bg-mango lg:text-sm lg:text-ink">{{ count }}</span></a>
+                <div class="flex flex-1 justify-center gap-1 min-[22rem]:gap-4 lg:flex-none lg:gap-5">
+                    <a href="/cart" class="lg:order-last relative flex min-h-11 min-w-12 shrink-0 flex-col items-center justify-center rounded-lg text-xs font-semibold lg:flex-row lg:gap-2 lg:bg-leaf-deep lg:px-4 lg:text-base lg:text-white" :aria-label="`Cart, ${count} ${count === 1 ? 'item' : 'items'}`" @click.prevent="leave('/cart')"><Icon name="sell" />Cart<span v-if="count" class="absolute -top-0.5 right-0 grid h-5 min-w-5 place-items-center rounded-full bg-leaf px-1 text-xs font-bold text-white lg:static lg:h-6 lg:min-w-6 lg:bg-mango lg:text-sm lg:text-ink">{{ count }}</span></a>
+                    <a href="/orders" class="relative flex min-h-11 min-w-12 shrink-0 flex-col items-center justify-center rounded-lg text-xs font-semibold lg:flex-row lg:gap-2 lg:px-3 lg:text-base lg:hover:underline" :aria-label="activeOrder ? 'Profile and orders, an order is in progress' : 'Profile and orders'" :aria-current="page.name === 'orders' ? 'page' : null" @click.prevent="leave('/orders')"><Icon name="person" />Profile<span v-if="activeOrder" class="absolute top-0 right-1.5 size-3 rounded-full border-2 border-mango bg-leaf lg:left-6 lg:right-auto"></span></a>
+                </div>
+                <button v-if="hasMenu && !wide" ref="menuButton" class="btn shrink-0 !border-leaf-deep !bg-leaf-deep !px-3 text-white" :aria-expanded="open" aria-controls="all-menu" @click="open = !open"><Icon :name="open ? 'close' : 'more'" />Menu</button>
             </div>
             <MegaMenu v-if="open && !wide" :sections="sections" :current="current" @close="closeMenu" @section="jump" @item="choosing = $event" />
         </header>

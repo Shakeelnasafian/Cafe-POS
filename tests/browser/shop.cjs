@@ -32,8 +32,11 @@ const [url, shots] = process.argv.slice(2);
         // Phones have one way into the menu, and always a way to WhatsApp and to their orders.
         assert.equal(await customer.getByRole('navigation', { name: 'Menu' }).count(), 0);
         assert.match(await customer.getByRole('link', { name: 'Chat with us on WhatsApp' }).getAttribute('href'), /^https:\/\/wa\.me\/923/);
+        const left = async (role, name) => (await customer.getByRole(role, { name, exact: true }).boundingBox()).x;
+        const places = [await left('link', 'Watan Cafe'), await left('link', 'Cart, 0 items'), await left('link', 'Profile and orders'), await left('button', 'Menu')];
+        assert.deepEqual(places, [...places].sort((a, b) => a - b));
         await shot(customer, 'shop-top');
-        await customer.getByRole('link', { name: 'My orders' }).click();
+        await customer.getByRole('link', { name: 'Profile and orders' }).click();
         await customer.getByText('No orders on this phone yet').waitFor();
         await shot(customer, 'shop-no-orders');
         await button(customer, 'See the menu').click();
@@ -135,6 +138,7 @@ const [url, shots] = process.argv.slice(2);
 
         await customer.goto(`${url}/orders`);
         await customer.getByText('Previous orders').waitFor();
+        await customer.getByRole('heading', { name: 'Test Customer' }).waitFor();
         await shot(customer, 'shop-orders');
         await customer.getByRole('link', { name: new RegExp(number) }).click();
         await customer.locator('[aria-current=step]', { hasText: 'Delivered' }).waitFor();

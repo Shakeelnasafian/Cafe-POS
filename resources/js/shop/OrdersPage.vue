@@ -7,11 +7,20 @@ import { dateTime, rs } from '../lib/format';
 import { explain, useAction } from '../lib/ui';
 import { isActive, statusText, stepsOf } from './orders';
 
+/** The customer's own page: who this phone orders as, and its orders. There is no login. */
 const props = defineProps({ orders: Object });
 const emit = defineEmits(['menu', 'open']);
 if (props.orders.loaded) props.orders.reload();
 const active = computed(() => props.orders.list.filter(isActive));
 const past = computed(() => props.orders.list.filter((o) => !isActive(o)));
+// Written at checkout and kept on this phone only.
+const me = (() => {
+    try {
+        return JSON.parse(localStorage.getItem('shop-details')) ?? {};
+    } catch {
+        return {};
+    }
+})();
 const what = (o) => o.items.map((i) => `${i.quantity}x ${i.name}`).join(', ');
 const reached = (o) => stepsOf(o).findIndex(([key]) => key === o.status);
 
@@ -33,7 +42,10 @@ const find = () => run(async () => {
 </script>
 <template>
     <main class="mx-auto max-w-xl px-4 pt-6">
-        <h2 class="text-3xl leading-tight">My orders</h2>
+        <div class="flex items-center gap-4">
+            <span class="grid size-14 shrink-0 place-items-center rounded-full bg-mango"><Icon name="person" class="!size-7" /></span>
+            <div class="min-w-0"><h2 class="truncate text-3xl leading-tight">{{ me.customer_name || 'My profile' }}</h2><p v-if="me.customer_phone" class="text-soft">{{ me.customer_phone }}</p></div>
+        </div>
         <div v-if="orders.error && !orders.list.length" class="py-6"><p>{{ orders.error }}</p><button class="btn mt-3" @click="orders.reload">Try again</button></div>
         <p v-else-if="!orders.loaded" class="py-10 text-center text-soft">Loading your orders</p>
         <div v-else-if="!orders.list.length" class="py-8 text-center">
@@ -43,7 +55,7 @@ const find = () => run(async () => {
             <button class="btn btn-main mt-5 min-h-12 w-full text-lg" @click="emit('menu')">See the menu</button>
         </div>
         <template v-else>
-            <section v-if="active.length" class="mt-4" aria-labelledby="active-orders">
+            <section v-if="active.length" class="mt-6" aria-labelledby="active-orders">
                 <h3 id="active-orders" class="sign text-xl font-bold">In progress</h3>
                 <ul class="mt-2 space-y-3">
                     <li v-for="o in active" :key="o.token">
