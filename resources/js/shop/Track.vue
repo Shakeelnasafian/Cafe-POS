@@ -1,14 +1,16 @@
 <script setup>
 import { computed, onUnmounted } from 'vue';
 import Icon from '../components/Icon.vue';
-import { api } from '../lib/api';
+import { api, Notice } from '../lib/api';
 import { amount, clockTime, dateTime, rs } from '../lib/format';
 import { useLoad } from '../lib/ui';
 import { isActive, statusText, stepsOf } from './orders';
 
 const props = defineProps({ token: String, phone: String, whatsapp: String });
 const emit = defineEmits(['menu', 'orders']);
-const page = useLoad(() => api.get(`/shop/orders/${props.token}`));
+const page = useLoad(() => api.get(`/shop/orders/${props.token}`).catch((error) => {
+    throw error.status === 404 ? new Notice('We cannot find this order. Check the link in your order message, or call us.') : error;
+}));
 const order = computed(() => page.data?.data);
 const steps = computed(() => stepsOf(order.value));
 const at = computed(() => steps.value.findIndex(([key]) => key === order.value.status));

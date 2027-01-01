@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\ActivityLog;
 use App\Models\Setting;
+use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
 
 class AccessTest extends TestCase
@@ -103,5 +104,22 @@ class AccessTest extends TestCase
         $this->putJson('/api/v1/settings', $body)->assertOk();
         $this->assertTrue(Setting::read('block_short_stock'));
         $this->assertSame(2, ActivityLog::where('action', 'settings.updated')->count());
+    }
+
+    public function test_each_visitor_behind_cloudflare_is_told_apart(): void
+    {
+        putenv('TRUSTED_PROXIES=*');
+        $_ENV['TRUSTED_PROXIES'] = $_SERVER['TRUSTED_PROXIES'] = '*';
+        $_SERVER['REMOTE_ADDR'] = '172.18.0.1';
+        config(['trustedproxy' => require config_path('trustedproxy.php')]);
+        putenv('TRUSTED_PROXIES');
+        unset($_ENV['TRUSTED_PROXIES'], $_SERVER['TRUSTED_PROXIES']);
+        Route::get('/who', fn () => request()->ip());
+        $from = fn (string $chain) => $this->call('GET', '/who', server: ['REMOTE_ADDR' => '172.18.0.1', 'HTTP_X_FORWARDED_FOR' => $chain])->getContent();
+
+        $this->assertSame('39.40.1.2', $from('39.40.1.2, 172.68.10.20'));
+        // An address the visitor made up is not believed.
+        $this->assertSame('39.40.1.2', $from('1.1.1.1, 39.40.1.2, 172.68.10.20'));
+        $this->assertSame('39.40.1.2', $from('39.40.1.2'));
     }
 }

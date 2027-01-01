@@ -12,12 +12,21 @@ use App\Support\Delivery;
 use App\Support\Mobile;
 use App\Support\PlaceName;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\ValidationException;
 
 /** The only endpoints open to the public. Return nothing here that a customer should not see. */
 class ShopController extends Controller
 {
+    private const MOST_PER_ADDRESS = 40;
+
     public function show()
+    {
+        return self::menu();
+    }
+
+    /** Also written into the customers' page itself, so the menu is there at once. */
+    public static function menu(): array
     {
         $s = Setting::values();
 
@@ -27,6 +36,10 @@ class ShopController extends Controller
                 'name' => $s['business_name'], 'phone' => $s['business_phone'], 'whatsapp' => $s['whatsapp_number'], 'address' => $s['business_address'],
                 'open' => OnlineOrderService::isOpen(), 'enabled' => (bool) $s['online_enabled'], 'opens' => $s['online_opens'], 'closes' => $s['online_closes'],
                 'free_from' => (float) $s['free_delivery_from'], 'can_locate' => (bool) $s['shop_location'], 'night' => Setting::isBetween('night_starts', 'night_ends'),
+                'night_starts' => $s['night_starts'], 'night_ends' => $s['night_ends'], 'free_km' => (float) $s['free_delivery_km'],
+                'delivery_minutes' => $s['delivery_minutes'], 'pickup_minutes' => $s['pickup_minutes'],
+                'max_each' => StoreOrderRequest::MAX_EACH, 'max_total' => (int) $s['online_max_total'],
+                'map' => 'https://www.google.com/maps/search/?api=1&query='.rawurlencode($s['shop_location'] ?: "{$s['business_name']}, {$s['business_address']}"),
             ],
         ];
     }
@@ -52,7 +65,15 @@ class ShopController extends Controller
 
     public function order(StoreOrderRequest $request, OnlineOrderService $orders)
     {
+        // Counts orders that went through, not tries. Generous, because customers on one mobile network can share an address.
+        $key = 'orders-today:'.$request->ip();
+        if (RateLimiter::tooManyAttempts($key, self::MOST_PER_ADDRESS) && OnlineOrder::where('uuid', $request->validated('uuid'))->doesntExist()) {
+            throw ValidationException::withMessages(['shop' => 'We cannot take more online orders from this internet connection today. Please call us.']);
+        }
         $order = $orders->place($request->validated());
+        if ($order->wasRecentlyCreated) {
+            RateLimiter::hit($key, 86400);
+        }
 
         return response()->json($this->track($order), $order->wasRecentlyCreated ? 201 : 200);
     }

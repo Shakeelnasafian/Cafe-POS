@@ -7,8 +7,11 @@ class Mobile
 {
     public const PATTERN = '/^03\d{9}$/';
 
-    public static function normalize(?string $typed): string
+    public static function normalize(mixed $typed): string
     {
-        return preg_replace('/^(0092|92|0)?(?=3\d{9}$)/', '0', preg_replace('/\D/', '', (string) $typed));
+        // Anything that is not text, such as a list, is simply not a number.
+        $typed = is_scalar($typed) ? (string) $typed : '';
+
+        return preg_replace('/^(0092|92|0)?(?=3\d{9}$)/', '0', preg_replace('/\D/', '', $typed));
     }
 }

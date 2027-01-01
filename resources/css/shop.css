@@ -26,3 +26,6 @@ html { scroll-behavior: smooth; }
 .slip { background: var(--color-mango-soft); border-radius: 0.75rem 0.75rem 0 0; padding: 1.25rem 1.25rem 1rem; }
 
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+
+/* A faded red button is hard to read, so a button that waits for an answer is plain. */
+.btn-main:disabled { opacity: 1; background: var(--color-line); border-color: var(--color-line); color: var(--color-soft); }

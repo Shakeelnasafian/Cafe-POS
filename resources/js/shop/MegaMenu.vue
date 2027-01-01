@@ -42,7 +42,7 @@ onUnmounted(() => {
                 <div class="min-w-0 flex-1 px-6 py-5">
                     <div class="flex items-center justify-between gap-4"><h2 class="text-2xl leading-none">{{ section.name }}</h2><button class="min-h-11 font-semibold underline" @click="emit('section', section.id)">Go to {{ section.name }}</button></div>
                     <ul class="mt-2 grid grid-cols-2 gap-x-6 lg:grid-cols-3">
-                        <li v-for="i in section.items" :key="i.id"><button class="flex w-full items-center gap-3 rounded-lg p-1.5 text-left hover:bg-mango-soft" @click="emit('item', i)"><img v-if="photosOf(i).length" :src="photosOf(i)[0]" alt="" class="size-14 shrink-0 rounded-lg object-cover" /><span class="min-w-0"><span class="block leading-tight font-semibold">{{ i.name }}</span><span class="text-sm text-soft">{{ priceOf(i) }}</span></span></button></li>
+                        <li v-for="i in section.items" :key="i.id"><button class="flex w-full items-center gap-3 rounded-lg p-1.5 text-left hover:bg-mango-soft" @click="emit('item', i)"><span v-if="photosOf(i).length" class="flex size-14 shrink-0 gap-px overflow-hidden rounded-lg bg-mango-soft"><img v-for="(src, n) in photosOf(i).slice(0, 2)" :key="n" :src="src" alt="" class="h-full min-w-0 flex-1 object-cover" /></span><span class="min-w-0"><span class="block leading-tight font-semibold">{{ i.name }}</span><span class="text-sm text-soft">{{ priceOf(i) }}</span></span></button></li>
                     </ul>
                 </div>
             </div>

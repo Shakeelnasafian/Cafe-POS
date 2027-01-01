@@ -20,3 +20,6 @@ export const ORDER_TYPES = { takeaway: 'Takeaway', dine_in: 'Dine in', delivery:
 export const ROLES = { admin: 'Admin', manager: 'Manager', cashier: 'Cashier', inventory_manager: 'Inventory manager' };
 export const UNITS = { kg: 'KG', g: 'Grams', litre: 'Litres', ml: 'ML', piece: 'Pieces', bottle: 'Bottles' };
 export const STOCK_CATEGORIES = { ingredient: 'Ingredient', chicken: 'Chicken', beverage: 'Beverage', packaging: 'Packaging', other: 'Other' };
+
+/** "2 Soft Drinks (1 Liter)". Only for words that take a plain s; names such as Fried Chicken and Hot Wings stay as they are. */
+export const counted = ({ quantity, name }) => `${quantity} ${quantity > 1 ? name.replace(/\b(Drink|Pizza|Burger|Roll|Wrap)(?=$| \()/, '$1s') : name}`;

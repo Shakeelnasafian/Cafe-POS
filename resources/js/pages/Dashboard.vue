@@ -29,7 +29,7 @@ const figures = [
                         <thead class="text-sm text-soft"><tr><th /><th class="pb-1 text-right font-semibold">Today</th><th class="pb-1 text-right font-semibold">This month</th></tr></thead>
                         <tbody><tr v-for="[key, name] in figures" :key="key" class="border-t border-line" :class="{ 'text-lg font-bold': key === 'sales' || key === 'profit' }"><td class="py-2">{{ name }}</td><td v-for="p in ['today', 'month']" :key="p" class="text-right" :class="{ 'text-chilli': key === 'profit' && d[p].profit < 0 }">{{ amount(Math.round(d[p][key])) }}</td></tr></tbody>
                     </table>
-                    <p class="mt-2 text-sm text-soft">{{ d.today.orders }} orders today, {{ d.month.orders }} this month. Amounts in Rs.</p>
+                    <p class="mt-2 text-sm text-soft">{{ d.today.orders }} {{ d.today.orders === 1 ? 'order' : 'orders' }} today, {{ d.month.orders }} this month. Amounts in Rs.</p>
                 </section>
                 <section class="panel flex flex-col p-5">
                     <div class="mb-3 flex flex-wrap items-baseline justify-between gap-x-4"><h2>Sales, last 14 days</h2><p aria-live="polite">{{ date(shown.date) }}: <strong>{{ rs(shown.sales) }}</strong></p></div>

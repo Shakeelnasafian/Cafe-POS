@@ -19,7 +19,7 @@ const show = ({ data, alerts: state }) => {
 const page = useLoad(async () => show(await api.get('/settings')));
 const { busy, run } = useAction();
 const save = () => run(async () => {
-    show(await api.put('/settings', form));
+    show(await api.put('/settings', { ...form, delivery_minutes: form.delivery_minutes || null, pickup_minutes: form.pickup_minutes || null }));
     await useCatalog().refresh();
 }, 'Settings saved');
 const testAlert = () => run(() => api.post('/settings/test-alert'), 'Test email sent. Look in your inbox, and in spam too.');
@@ -58,6 +58,9 @@ const hours = Object.fromEntries(Array.from({ length: 13 }, (_, h) => [h, h === 
             <h2 class="border-t border-line pt-4">Online orders</h2>
             <p class="text-soft">Turn online orders on or off from the Orders page.</p>
             <div class="grid grid-cols-2 gap-4"><Field v-model="form.online_opens" label="Open from" type="time" required /><Field v-model="form.online_closes" label="Until" type="time" required /></div>
+            <div class="grid grid-cols-2 gap-4"><Field v-model="form.delivery_minutes" label="Delivery takes about (minutes)" type="number" min="5" max="240" /><Field v-model="form.pickup_minutes" label="Pickup is ready in about (minutes)" type="number" min="5" max="240" /></div>
+            <p class="!mt-1 text-sm text-soft">Customers see these times. Leave them empty to show none.</p>
+            <Field v-model="form.online_max_total" label="Largest online order (Rs of food)" type="number" min="1000" step="1" required hint="For a larger order customers are asked to call. This limits what a fake order can cost." />
             <h2 class="border-t border-line pt-4">WhatsApp and email</h2>
             <Field v-model="form.whatsapp_number" label="WhatsApp number for orders" type="tel" maxlength="20" placeholder="0300 1234567" hint="Customers get a button that sends their order to this number. Leave empty to hide the button." />
             <Field v-model="form.alert_email" label="Email new orders to" type="email" maxlength="150" hint="Leave empty to stop the emails." />
