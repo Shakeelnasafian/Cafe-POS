@@ -1,19 +1,44 @@
 <script setup>
-import { computed } from 'vue';
+import { computed, nextTick, onUnmounted, ref } from 'vue';
 import Icon from '../components/Icon.vue';
 import { changeLine, totals, unitPrice } from '../lib/cart';
-import { rs } from '../lib/format';
-import { itemOf, photosOf } from './menu';
+import { counted, rs } from '../lib/format';
+import { extraText, itemOf, photosOf } from './menu';
 
 const props = defineProps({ lines: Array, menu: Object });
-const emit = defineEmits(['menu', 'checkout']);
+const emit = defineEmits(['menu', 'checkout', 'edit']);
 const rows = computed(() => props.lines.map((line) => ({ line, photo: photosOf(itemOf(line, props.menu) ?? {})[0] })));
+// Only items with a size, an extra or a flavour have something to change.
+const canEdit = (line) => {
+    const item = itemOf(line, props.menu);
+    return item && (item.choices?.length || item.extras?.length || item.variants?.length > 1);
+};
 const food = computed(() => totals(props.lines).total);
 const count = computed(() => props.lines.reduce((n, l) => n + l.quantity, 0));
 const open = computed(() => props.menu.shop.open);
+
+// A removed item can be put back for a few seconds. The focus goes to Undo, so a second tap does not remove the next item.
+const removed = ref(null);
+const undoButton = ref(null);
+let timer;
+async function remove(line) {
+    removed.value = { line, at: props.lines.indexOf(line) };
+    props.lines.splice(removed.value.at, 1);
+    clearTimeout(timer);
+    timer = setTimeout(() => (removed.value = null), 8000);
+    await nextTick();
+    undoButton.value?.focus();
+}
+function undo() {
+    clearTimeout(timer);
+    props.lines.splice(removed.value.at, 0, removed.value.line);
+    removed.value = null;
+}
+onUnmounted(() => clearTimeout(timer));
 </script>
 <template>
     <main class="mx-auto max-w-6xl px-4 pt-6">
+        <div v-if="removed" class="mb-4 flex items-center justify-between gap-3 rounded-lg bg-leaf-deep py-1 pr-1 pl-4 text-white" role="status"><span>{{ removed.line.name }} removed</span><button ref="undoButton" class="min-h-11 px-4 font-bold text-mango underline" @click="undo">Undo</button></div>
         <div v-if="!lines.length" class="mx-auto max-w-sm py-12 text-center">
             <span class="mx-auto grid size-20 place-items-center rounded-full bg-mango"><Icon name="sell" class="!size-10" /></span>
             <h2 class="mt-4 text-3xl">Your cart is empty</h2>
@@ -29,12 +54,12 @@ const open = computed(() => props.menu.shop.open);
                             <img v-if="photo" :src="photo" alt="" class="size-20 shrink-0 rounded-xl object-cover sm:size-24" />
                             <div class="flex min-w-0 flex-1 flex-col">
                                 <div class="flex justify-between gap-3 text-lg leading-tight font-bold"><span>{{ l.name }}</span><span class="whitespace-nowrap">{{ rs(unitPrice(l) * l.quantity) }}</span></div>
-                                <p v-if="l.contents" class="mt-1 text-sm text-soft">{{ l.contents.map((c) => `${c.quantity} ${c.name}`).join(', ') }}</p>
-                                <p v-if="l.extras.length" class="mt-1 text-sm text-soft">With {{ l.extras.map((e) => `${e.quantity > 1 ? `${e.quantity} ` : ''}${e.name}`).join(', ') }}</p>
+                                <p v-if="l.contents" class="mt-1 text-sm text-soft">{{ l.contents.map(counted).join(', ') }}</p>
+                                <p v-if="l.extras.length" class="mt-1 text-sm text-soft">{{ l.extras.map(extraText).join(', ') }}</p>
                                 <p v-if="l.quantity > 1" class="mt-1 text-sm text-soft">{{ rs(unitPrice(l)) }} each</p>
-                                <div class="mt-auto flex items-center justify-between pt-2">
+                                <div class="mt-auto flex flex-wrap items-center justify-between pt-2">
                                     <div class="flex items-center rounded-lg border border-line"><button class="btn btn-quiet w-11 !px-0" :disabled="l.quantity < 2" :aria-label="`One less ${l.name}`" @click="changeLine(lines, l, -1)"><Icon name="minus" /></button><span class="w-8 text-center text-lg font-bold">{{ l.quantity }}</span><button class="btn btn-quiet w-11 !px-0" :disabled="l.quantity >= 50" :aria-label="`One more ${l.name}`" @click="changeLine(lines, l, 1)"><Icon name="plus" /></button></div>
-                                    <button class="btn btn-quiet !px-2 text-sm text-chilli" :aria-label="`Remove ${l.name}`" @click="changeLine(lines, l, -l.quantity)"><Icon name="bin" />Remove</button>
+                                    <span class="-ml-2 flex sm:ml-0"><button v-if="canEdit(l)" class="btn btn-quiet !px-2 text-sm" :aria-label="`Change ${l.name}`" @click="emit('edit', l)">Change</button><button class="btn btn-quiet !px-2 text-sm text-chilli" :aria-label="`Remove ${l.name}`" @click="remove(l)"><Icon name="bin" />Remove</button></span>
                                 </div>
                             </div>
                         </li>

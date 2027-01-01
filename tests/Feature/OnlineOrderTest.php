@@ -292,4 +292,26 @@ class OnlineOrderTest extends TestCase
         $name(34.03)->assertOk()->assertJson(['name' => null]);
         Http::assertSentCount(3);
     }
+
+    public function test_the_page_carries_the_menu_and_a_link_preview(): void
+    {
+        $page = $this->get('/')->assertOk()->assertSee('og:image', false)->getContent();
+        preg_match('~id="shop-data">(.*?)</script>~s', $page, $found);
+        $this->assertSame($this->getJson('/api/v1/shop')->json(), json_decode($found[1], true));
+        $this->get('/about-us')->assertNotFound()->assertSee('Back to the menu');
+    }
+
+    public function test_orders_that_are_too_large_or_malformed_get_plain_words(): void
+    {
+        $item = ['type' => 'product', 'id' => $this->drink->id, 'quantity' => 51];
+        $this->place(['items' => [$item]])->assertStatus(422)->assertJsonPath('message', 'We take up to 50 of one item online. Please call us for a larger order.');
+        $this->place(['customer_phone' => ['a']])->assertStatus(422)->assertJsonValidationErrors('customer_phone');
+    }
+
+    public function test_customers_see_times_only_when_they_are_set(): void
+    {
+        $this->getJson('/api/v1/shop')->assertJsonPath('shop.delivery_minutes', null);
+        Setting::write(['delivery_minutes' => 45, 'pickup_minutes' => 20]);
+        $this->getJson('/api/v1/shop')->assertJsonPath('shop.delivery_minutes', 45)->assertJsonPath('shop.pickup_minutes', 20);
+    }
 }

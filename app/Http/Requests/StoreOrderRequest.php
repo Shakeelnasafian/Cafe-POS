@@ -45,6 +45,8 @@ class StoreOrderRequest extends FormRequest
         return [
             'customer_phone.regex' => 'Enter a Pakistani mobile number, such as 0300 1234567.',
             'address.required_if' => 'Enter your address so the rider can find you.',
+            'items.max' => 'An online order can hold up to 30 different items. Please call us for a larger order.',
+            'items.*.quantity.max' => 'We take up to 50 of one item online. Please call us for a larger order.',
             'delivery_area_id.required' => 'Choose your area.',
         ];
     }

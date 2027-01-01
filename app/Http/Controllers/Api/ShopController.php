@@ -19,6 +19,12 @@ class ShopController extends Controller
 {
     public function show()
     {
+        return self::menu();
+    }
+
+    /** Also written into the customers' page itself, so the menu is there at once. */
+    public static function menu(): array
+    {
         $s = Setting::values();
 
         return CatalogController::menu() + [
@@ -27,6 +33,9 @@ class ShopController extends Controller
                 'name' => $s['business_name'], 'phone' => $s['business_phone'], 'whatsapp' => $s['whatsapp_number'], 'address' => $s['business_address'],
                 'open' => OnlineOrderService::isOpen(), 'enabled' => (bool) $s['online_enabled'], 'opens' => $s['online_opens'], 'closes' => $s['online_closes'],
                 'free_from' => (float) $s['free_delivery_from'], 'can_locate' => (bool) $s['shop_location'], 'night' => Setting::isBetween('night_starts', 'night_ends'),
+                'night_starts' => $s['night_starts'], 'night_ends' => $s['night_ends'], 'free_km' => (float) $s['free_delivery_km'],
+                'delivery_minutes' => $s['delivery_minutes'], 'pickup_minutes' => $s['pickup_minutes'],
+                'map' => 'https://www.google.com/maps/search/?api=1&query='.rawurlencode($s['shop_location'] ?: "{$s['business_name']}, {$s['business_address']}"),
             ],
         ];
     }
