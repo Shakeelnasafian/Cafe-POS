@@ -51,6 +51,7 @@ const menu = useLoad(async () => {
     const data = ready ? JSON.parse(ready) : await api.get('/shop');
     ready = null;
     const gone = reprice(lines.value, data);
+    lines.value.forEach((l) => (l.quantity = Math.min(l.quantity, data.shop.max_each)));
     if (gone.length) toast(`No longer on the menu, so taken out of your cart: ${gone.join(', ')}`, 'bad');
     return data;
 });
@@ -141,14 +142,13 @@ async function jump(id) {
 }
 
 const count = computed(() => lines.value.reduce((n, l) => n + l.quantity, 0));
-const MOST_OF_ONE = 50;
 const MOST_LINES = 30;
 function add(line, quantity) {
     const old = editing.value;
     const others = lines.value.filter((l) => l !== old);
     const same = others.find((l) => l.key === lineKey(line));
     // The server refuses more than this, so say it here and not after the whole checkout.
-    if ((same?.quantity ?? 0) + quantity > MOST_OF_ONE) return toast(`We take up to ${MOST_OF_ONE} of one item online. Please call us for a larger order.`, 'bad');
+    if ((same?.quantity ?? 0) + quantity > shop.value.max_each) return toast(`We take up to ${shop.value.max_each} of one item online. Please call us for a larger order.`, 'bad');
     if (!same && others.length >= MOST_LINES) return toast(`An online order can hold up to ${MOST_LINES} different items. Please call us for a larger order.`, 'bad');
     open.value = false;
     if (old) {
@@ -248,7 +248,7 @@ watch([page, shop], () => {
         </template>
 
         <WhatsAppButton v-if="shop?.whatsapp && page.name !== 'checkout'" :number="shop.whatsapp" :raised="count > 0 && ['menu', 'cart'].includes(page.name)" />
-        <ItemChooser v-if="choosing" photo :item="choosing" :action="editing ? 'Save changes' : 'Add to cart'" :line="editing" :max="50" @close="choosing = null" @add="add" />
+        <ItemChooser v-if="choosing" photo :item="choosing" :action="editing ? 'Save changes' : 'Add to cart'" :line="editing" :max="shop.max_each" @close="choosing = null" @add="add" />
         <Toasts class="inset-x-0 top-[4.25rem] bottom-auto lg:top-auto lg:bottom-6" />
     </div>
 </template>

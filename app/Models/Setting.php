@@ -37,6 +37,8 @@ class Setting extends Model
         // About how long an order takes, in minutes. Customers see nothing until these are filled in.
         'delivery_minutes' => null,
         'pickup_minutes' => null,
+        // A larger order than this, in rupees of food, needs a phone call. It limits what a prank can cost.
+        'online_max_total' => 20000,
         // Customers can send their order to this number on WhatsApp.
         'whatsapp_number' => null,
         // New online orders are emailed here once there is also a Brevo key.

@@ -16,6 +16,7 @@ const canEdit = (line) => {
 const food = computed(() => totals(props.lines).total);
 const count = computed(() => props.lines.reduce((n, l) => n + l.quantity, 0));
 const open = computed(() => props.menu.shop.open);
+const tooMuch = computed(() => food.value > props.menu.shop.max_total);
 
 // A removed item can be put back for a few seconds. The focus goes to Undo, so a second tap does not remove the next item.
 const removed = ref(null);
@@ -58,7 +59,7 @@ onUnmounted(() => clearTimeout(timer));
                                 <p v-if="l.extras.length" class="mt-1 text-sm text-soft">{{ l.extras.map(extraText).join(', ') }}</p>
                                 <p v-if="l.quantity > 1" class="mt-1 text-sm text-soft">{{ rs(unitPrice(l)) }} each</p>
                                 <div class="mt-auto flex flex-wrap items-center justify-between pt-2">
-                                    <div class="flex items-center rounded-lg border border-line"><button class="btn btn-quiet w-11 !px-0" :disabled="l.quantity < 2" :aria-label="`One less ${l.name}`" @click="changeLine(lines, l, -1)"><Icon name="minus" /></button><span class="w-8 text-center text-lg font-bold">{{ l.quantity }}</span><button class="btn btn-quiet w-11 !px-0" :disabled="l.quantity >= 50" :aria-label="`One more ${l.name}`" @click="changeLine(lines, l, 1)"><Icon name="plus" /></button></div>
+                                    <div class="flex items-center rounded-lg border border-line"><button class="btn btn-quiet w-11 !px-0" :disabled="l.quantity < 2" :aria-label="`One less ${l.name}`" @click="changeLine(lines, l, -1)"><Icon name="minus" /></button><span class="w-8 text-center text-lg font-bold">{{ l.quantity }}</span><button class="btn btn-quiet w-11 !px-0" :disabled="l.quantity >= menu.shop.max_each" :aria-label="`One more ${l.name}`" @click="changeLine(lines, l, 1)"><Icon name="plus" /></button></div>
                                     <span class="-ml-2 flex sm:ml-0"><button v-if="canEdit(l)" class="btn btn-quiet !px-2 text-sm" :aria-label="`Change ${l.name}`" @click="emit('edit', l)">Change</button><button class="btn btn-quiet !px-2 text-sm text-chilli" :aria-label="`Remove ${l.name}`" @click="remove(l)"><Icon name="bin" />Remove</button></span>
                                 </div>
                             </div>
@@ -72,12 +73,13 @@ onUnmounted(() => clearTimeout(timer));
                         <div class="flex justify-between"><dt>Delivery</dt><dd>Added at checkout</dd></div>
                         <div class="mt-3 flex justify-between border-t border-dashed border-ink/30 pt-3 text-2xl font-bold"><dt>Food total</dt><dd>{{ rs(food) }}</dd></div>
                     </dl>
+                    <p v-if="tooMuch" class="mt-3 font-semibold text-chilli" role="status">Online orders go up to {{ rs(menu.shop.max_total) }} of food. Please call us for a larger order.</p>
                     <p v-if="!open" class="mt-3 font-semibold text-chilli">We are not taking online orders right now.</p>
-                    <button class="btn btn-main mt-4 hidden min-h-14 w-full text-lg lg:flex" :disabled="!open" @click="emit('checkout')">Go to checkout</button>
+                    <button class="btn btn-main mt-4 hidden min-h-14 w-full text-lg lg:flex" :disabled="!open || tooMuch" @click="emit('checkout')">Go to checkout</button>
                     <p class="mt-3 text-sm">Pay in cash when you get your food.</p>
                 </aside>
             </div>
-            <div class="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] lg:hidden"><button class="btn btn-main min-h-14 w-full justify-between px-5 text-lg" :disabled="!open" @click="emit('checkout')"><span>Go to checkout</span><span>{{ rs(food) }}</span></button></div>
+            <div class="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] lg:hidden"><button class="btn btn-main min-h-14 w-full justify-between px-5 text-lg" :disabled="!open || tooMuch" @click="emit('checkout')"><span>Go to checkout</span><span>{{ rs(food) }}</span></button></div>
         </template>
     </main>
 </template>

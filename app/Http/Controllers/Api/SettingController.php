@@ -45,6 +45,7 @@ class SettingController extends Controller
             'night_starts' => 'sometimes|required|date_format:H:i',
             'night_ends' => 'sometimes|required|date_format:H:i',
             'delivery_minutes' => 'nullable|integer|between:5,240',
+            'online_max_total' => 'sometimes|required|integer|between:1000,9999999',
             'pickup_minutes' => 'nullable|integer|between:5,240',
             'whatsapp_number' => ['nullable', 'regex:'.Mobile::PATTERN],
             'alert_email' => 'nullable|email|max:150',

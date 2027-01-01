@@ -189,7 +189,13 @@ const [url, shots] = process.argv.slice(2);
         await desktop.waitForTimeout(500);
         assert(await button(desktop, /^Watan Special Pizza/).isVisible());
         await shot(desktop, 'shop-desktop-pizza');
-        assert.deepStrictEqual(problems.filter((p) => !/ERR_FAILED/.test(p)), []);
+        // No more of one item than the cafe takes, and a wrong order link says what to do.
+        await desktop.goto(`${url}/cart`);
+        for (let i = 0; i < 9; i++) await button(desktop, /^One more/).click();
+        assert(await button(desktop, /^One more/).isDisabled());
+        await desktop.goto(`${url}/order/${'a'.repeat(32)}`);
+        await desktop.getByText('We cannot find this order.').waitFor();
+        assert.deepStrictEqual(problems.filter((p) => !/ERR_FAILED|404/.test(p)), []);
         console.log('Online order: passed');
     } finally {
         await browser.close();

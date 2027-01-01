@@ -37,9 +37,17 @@ class OnlineOrderService
             throw ValidationException::withMessages(['customer_phone' => 'You already have orders waiting for our reply. We will call you soon.']);
         }
 
+        // Delivered orders do not count, so a good customer is never stopped.
+        if (OnlineOrder::where('customer_phone', $data['customer_phone'])->where('status', '!=', 'completed')->where('created_at', '>=', now()->subDay())->count() >= 6) {
+            throw ValidationException::withMessages(['customer_phone' => 'This number has made many orders today. Please call us to order.']);
+        }
+
         // Prices always come from our menu, never from the customer's device.
         $lines = $this->sales->price($data['items']);
         $subtotal = round(array_sum(array_column($lines, 'line_total')), 2);
+        if ($subtotal > ($most = Setting::read('online_max_total'))) {
+            throw ValidationException::withMessages(['items' => 'Online orders go up to Rs '.number_format($most).' of food. Please call us for a larger order.']);
+        }
         $delivery = $data['type'] === 'delivery';
         // The phone's location is exact, so it wins over an area from the list.
         $located = $delivery && isset($data['lat']);

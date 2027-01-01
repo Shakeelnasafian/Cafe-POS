@@ -9,6 +9,7 @@ use App\Models\ProductVariant;
 use App\Models\Sale;
 use App\Models\Setting;
 use App\Services\ReportService;
+use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
@@ -303,9 +304,37 @@ class OnlineOrderTest extends TestCase
 
     public function test_orders_that_are_too_large_or_malformed_get_plain_words(): void
     {
-        $item = ['type' => 'product', 'id' => $this->drink->id, 'quantity' => 51];
-        $this->place(['items' => [$item]])->assertStatus(422)->assertJsonPath('message', 'We take up to 50 of one item online. Please call us for a larger order.');
+        $item = ['type' => 'product', 'id' => $this->drink->id, 'quantity' => 11];
+        $this->place(['items' => [$item]])->assertStatus(422)->assertJsonPath('message', 'We take up to 10 of one item online. Please call us for a larger order.');
         $this->place(['customer_phone' => ['a']])->assertStatus(422)->assertJsonValidationErrors('customer_phone');
+    }
+
+    public function test_fake_orders_are_limited_without_stopping_good_customers(): void
+    {
+        $big = ['items' => [['type' => 'product', 'id' => $this->drink->id, 'quantity' => 10]]];
+        Setting::write(['online_max_total' => 1000]);
+        $this->place($big)->assertCreated();
+        Setting::write(['online_max_total' => 999]);
+        $this->place($big)->assertUnprocessable()->assertJsonPath('message', 'Online orders go up to Rs 999 of food. Please call us for a larger order.');
+        $this->place(['website' => 'http://x'])->assertUnprocessable()->assertJsonValidationErrors('website');
+
+        // One number: six unfinished orders in a day, and delivered ones do not count.
+        foreach (range(1, 5) as $i) {
+            OnlineOrder::query()->update(['status' => 'rejected']);
+            $this->place()->assertCreated();
+        }
+        OnlineOrder::query()->update(['status' => 'rejected']);
+        $this->place()->assertUnprocessable()->assertJsonValidationErrors('customer_phone');
+        OnlineOrder::query()->update(['status' => 'completed']);
+        $this->place()->assertCreated();
+
+        // One internet address: 40 a day. Sending the same order again still answers.
+        $this->withoutMiddleware(ThrottleRequests::class);
+        foreach (range(8, 40) as $i) {
+            $this->place($last = ['uuid' => (string) Str::uuid(), 'customer_phone' => '03'.str_pad((string) $i, 9, '0', STR_PAD_LEFT)])->assertCreated();
+        }
+        $this->place(['customer_phone' => '03111111111'])->assertUnprocessable()->assertJsonValidationErrors('shop');
+        $this->place($last)->assertOk();
     }
 
     public function test_customers_see_times_only_when_they_are_set(): void

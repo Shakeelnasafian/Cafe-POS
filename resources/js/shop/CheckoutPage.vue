@@ -140,12 +140,14 @@ async function submit() {
     }
     send();
 }
+// Nobody sees this box, so only a program fills it in.
+const trap = ref('');
 const send = () => run(async () => {
     const { landmark, village, found_village, ...rest } = form;
     const where = byList.value ? {} : { lat: place.value?.lat, lng: place.value?.lng, delivery_area_id: null };
     const street = form.address.trim();
     const address = [street, !street.toLowerCase().includes(village.trim().toLowerCase()) && village.trim(), landmark.trim() && `near ${landmark.trim().replace(/^near\s+/i, '')}`].filter(Boolean).join(', ');
-    const body = { ...rest, address, ...(delivery.value && where), expected_total: food.value + charge.value, items: itemsPayload(props.lines) };
+    const body = { ...rest, website: trap.value, address, ...(delivery.value && where), expected_total: food.value + charge.value, items: itemsPayload(props.lines) };
     // Pressing the button again after a lost connection must not order twice, so the same order keeps its id.
     const same = JSON.stringify(body);
     if (attempt.same !== same) attempt = { same, uuid: newUuid() };
@@ -206,6 +208,7 @@ const label = computed(() => (busy.value ? 'Please wait' : 'Place order'));
                         <Field v-model="form.landmark" label="Nearest landmark (optional)" maxlength="100" placeholder="Near the mosque, school or shop" />
                     </div>
                 </section>
+                <div class="absolute -left-[999rem]" aria-hidden="true"><label>Website <input v-model="trap" type="text" name="website" tabindex="-1" autocomplete="off" /></label></div>
                 <section>
                     <h3 class="sign text-xl font-bold">Anything else?</h3>
                     <Field v-model="form.note" class="mt-2" label="Note for the kitchen (optional)" maxlength="255" placeholder="Less spicy" />
